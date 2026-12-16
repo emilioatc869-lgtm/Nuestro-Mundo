@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#291A35">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Entre Nosotros</title>
+  <script src="js/temas.js"></script>              <!-- FASE 3: tema antes del primer pintado -->
+  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/bosque.css">
+  <link rel="stylesheet" href="css/bosque-editor.css">   <!-- editor 2.0 (?editor=1): solo clases .ed-* -->
+  <link rel="stylesheet" href="css/libro.css">          <!-- Nuestro libro: hojas y volteo -->
+  <link rel="stylesheet" href="css/boton-editores.css">   <!-- botón ✎ de los editores -->
+</head>
+<body>
+
+  <header class="cabecera">
+    <div class="adorno" id="adorno" aria-hidden="true"></div>
+    <h1 id="titulo">Entre Nosotros</h1>
+    <p id="subtitulo"></p>
+    <button class="en-ajustes-abrir" id="en-ajustes-abrir" type="button"
+      aria-haspopup="dialog" aria-controls="en-ajustes-dialog">⚙ Ajustes</button>
+  </header>
+
+  <dialog class="en-ajustes-dialog" id="en-ajustes-dialog" aria-labelledby="en-ajustes-titulo">
+    <div class="en-ajustes-panel">
+      <div class="en-ajustes-cabecera">
+        <div>
+          <h2 id="en-ajustes-titulo">Ajustes generales</h2>
+          <p>Personaliza esta visita a Entre Nosotros.</p>
+        </div>
+        <button class="en-ajustes-cerrar" id="en-ajustes-cerrar" type="button" aria-label="Cerrar ajustes">×</button>
+      </div>
+
+      <section class="en-ajuste-grupo" aria-labelledby="en-ajustes-apariencia-titulo">
+        <h3 id="en-ajustes-apariencia-titulo">Apariencia</h3>
+        <label class="en-ajustes-etiqueta" for="en-tema-selector">Tema visual</label>
+        <select id="en-tema-selector" aria-describedby="en-tema-estado">
+          <option value="clasico">Clásico elegante</option>
+          <option value="pastel">Romántico pastel</option>
+          <option value="estelar">Universo estelar</option>
+          <option value="pixel">Pixel fantasy</option>
+        </select>
+        <label class="en-temas-rotacion" for="en-tema-rotacion">
+          <input type="checkbox" id="en-tema-rotacion">
+          Rotar tema en nuevas visitas
+        </label>
+        <p id="en-tema-estado" class="en-ajustes-ayuda" role="status" aria-live="polite"></p>
+        <label class="en-ajustes-toggle" for="en-ajustes-movimiento">
+          <input type="checkbox" id="en-ajustes-movimiento">
+          Reducir animaciones y transiciones
+        </label>
+        <p class="en-ajustes-ayuda">La preferencia de movimiento del sistema también se respeta.</p>
+      </section>
+
+      <section class="en-ajuste-grupo" aria-labelledby="en-ajustes-sonido-titulo">
+        <h3 id="en-ajustes-sonido-titulo">Sonido</h3>
+        <label class="en-ajustes-toggle" for="en-ajustes-musica-activa">
+          <input type="checkbox" id="en-ajustes-musica-activa" checked>
+          Música activada
+        </label>
+        <label class="en-ajustes-rango-etiqueta" for="en-ajustes-volumen-general">
+          <span>Volumen general</span><output id="en-ajustes-volumen-general-valor" for="en-ajustes-volumen-general">100%</output>
+        </label>
+        <input class="en-ajustes-rango" type="range" id="en-ajustes-volumen-general" min="0" max="100" step="5" value="100" aria-describedby="en-ajustes-volumen-general-ayuda">
+        <p class="en-ajustes-ayuda" id="en-ajustes-volumen-general-ayuda">Escala la música y los efectos de la página.</p>
+        <label class="en-ajustes-rango-etiqueta" for="en-ajustes-volumen-musica">
+          <span>Volumen de música</span><output id="en-ajustes-volumen-musica-valor" for="en-ajustes-volumen-musica">45%</output>
+        </label>
+        <input class="en-ajustes-rango" type="range" id="en-ajustes-volumen-musica" min="0" max="100" step="5" value="45" aria-describedby="en-ajustes-musica-ayuda">
+        <p class="en-ajustes-ayuda" id="en-ajustes-musica-ayuda">Controla el volumen de YouTube, Spotify y música local.</p>
+        <label class="en-ajustes-toggle" for="en-ajustes-efectos-activos">
+          <input type="checkbox" id="en-ajustes-efectos-activos" checked>
+          Efectos de sonido activados
+        </label>
+        <label class="en-ajustes-rango-etiqueta" for="en-ajustes-volumen-efectos">
+          <span>Volumen de efectos</span><output id="en-ajustes-volumen-efectos-valor" for="en-ajustes-volumen-efectos">100%</output>
+        </label>
+        <input class="en-ajustes-rango" type="range" id="en-ajustes-volumen-efectos" min="0" max="100" step="5" value="100">
+        <p class="en-ajustes-ayuda">El botón de sonido de cada juego sigue funcionando como control propio.</p>
+      </section>
+
+      <p id="en-ajustes-estado" class="en-ajustes-estado" role="status" aria-live="polite">Los cambios se guardan automáticamente en este dispositivo.</p>
+    </div>
+  </dialog>
+
+  <dialog class="en-ajustes-dialog spotify-dialog" id="spotify-dialog" aria-labelledby="spotify-titulo">
+    <div class="en-ajustes-panel spotify-panel">
+      <div class="en-ajustes-cabecera">
+        <div>
+          <h2 id="spotify-titulo">Spotify</h2>
+          <p>Vincula tu cuenta para buscar y reproducir tu música.</p>
+        </div>
+        <button class="en-ajustes-cerrar" id="spotify-cerrar" type="button" aria-label="Cerrar Spotify">×</button>
+      </div>
+      <p class="en-ajustes-ayuda">La reproducción integrada requiere Spotify Premium. La disponibilidad también depende de la cuenta y la configuración de la aplicación.</p>
+      <section class="en-ajuste-grupo" aria-labelledby="spotify-cuenta-titulo">
+        <h3 id="spotify-cuenta-titulo">Cuenta y conexión</h3>
+        <label class="en-ajustes-etiqueta" for="spotify-client-id">Client ID de Spotify</label>
+        <input class="spotify-texto" id="spotify-client-id" type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-describedby="spotify-redirect-help">
+        <p class="en-ajustes-ayuda" id="spotify-redirect-help">Registra ambas Redirect URI exactamente como aparecen aquí en Spotify Developer Dashboard. Para GitHub Pages, la URI sugerida incorpora la ruta actual del repositorio.</p>
+        <label class="en-ajustes-etiqueta" for="spotify-redirect-local">Redirect URI local</label>
+        <input class="spotify-texto" id="spotify-redirect-local" type="url" inputmode="url" autocomplete="url" spellcheck="false">
+        <label class="en-ajustes-etiqueta" for="spotify-redirect-production">Redirect URI de producción</label>
+        <input class="spotify-texto" id="spotify-redirect-production" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="Se sugiere desde la URL pública actual">
+        <p class="en-ajustes-ayuda">Solo se necesita el Client ID público; no introduzcas un Client Secret. OAuth requiere HTTP local o HTTPS publicado; no funciona desde <code>file://</code>.</p>
+        <div class="spotify-acciones">
+          <button class="spotify-boton" id="spotify-guardar-id" type="button">Guardar configuración pública</button>
+          <button class="spotify-boton spotify-principal" id="spotify-vincular" type="button">Vincular Spotify</button>
+          <button class="spotify-boton" id="spotify-desvincular" type="button" hidden>Desvincular cuenta</button>
+        </div>
+        <p class="en-ajustes-estado" id="spotify-estado" role="status" aria-live="polite">Spotify no está vinculado.</p>
+      </section>
+      <div id="spotify-biblioteca" hidden>
+        <section class="en-ajuste-grupo" aria-labelledby="spotify-buscar-titulo">
+          <h3 id="spotify-buscar-titulo">Buscar canciones</h3>
+          <form class="spotify-busqueda" id="spotify-busqueda">
+            <label class="solo-lectores" for="spotify-consulta">Nombre de canción o artista</label>
+            <input class="spotify-texto" id="spotify-consulta" type="search" maxlength="120" placeholder="Canción o artista">
+            <button class="spotify-boton spotify-principal" type="submit">Buscar</button>
+          </form>
+          <div class="spotify-lista" id="spotify-resultados" aria-live="polite"></div>
+        </section>
+        <section class="en-ajuste-grupo" aria-labelledby="spotify-playlists-titulo">
+          <h3 id="spotify-playlists-titulo">Tus playlists</h3>
+          <div class="spotify-lista" id="spotify-playlists"></div>
+        </section>
+        <section class="en-ajuste-grupo spotify-reproductor" aria-labelledby="spotify-actual-titulo">
+          <h3 id="spotify-actual-titulo">Reproducción</h3>
+          <div class="spotify-track" id="spotify-track">
+            <img id="spotify-portada" alt="" hidden>
+            <div><strong id="spotify-cancion">Elige una canción o playlist</strong><span id="spotify-artistas"></span></div>
+          </div>
+          <label class="solo-lectores" for="spotify-progreso">Posición de la canción</label>
+          <input class="en-ajustes-rango" id="spotify-progreso" type="range" min="0" max="1000" value="0" aria-valuetext="0:00">
+          <div class="spotify-acciones spotify-controles">
+            <button class="spotify-boton" id="spotify-anterior" type="button" aria-label="Canción anterior" disabled>⏮</button>
+            <button class="spotify-boton spotify-principal" id="spotify-pausa" type="button" aria-label="Reproducir o pausar" disabled>▶</button>
+            <button class="spotify-boton" id="spotify-siguiente" type="button" aria-label="Canción siguiente" disabled>⏭</button>
+            <span id="spotify-tiempo">0:00 / 0:00</span>
+          </div>
+          <p class="en-ajustes-ayuda">El volumen se ajusta en Ajustes → Sonido. En Nuestro Bosque, la música compatible continúa en segundo plano.</p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <nav class="menu" id="menu" aria-label="Secciones"></nav>
+
+  <main id="principal">
+
+    <!-- 1. Nuestro tiempo -->
+    <section class="seccion" id="tiempo" hidden>
+      <h2>Nuestro tiempo</h2>
+      <p class="desde" id="desde"></p>
+      <div id="hoy-especial" class="hoy-especial" hidden></div>
+      <div class="reloj" id="reloj" role="timer" aria-label="Tiempo que llevamos juntos">
+        <div class="celda"><b id="t-anios">0</b><span>Años</span></div>
+        <div class="celda"><b id="t-meses">0</b><span>Meses</span></div>
+        <div class="celda"><b id="t-dias">0</b><span>Días</span></div>
+        <div class="celda"><b id="t-horas">0</b><span>Horas</span></div>
+        <div class="celda"><b id="t-minutos">0</b><span>Minutos</span></div>
+        <div class="celda"><b id="t-segundos">0</b><span>Segundos</span></div>
+      </div>
+      <p class="frase" id="frase"></p>
+      <div class="dos-columnas">
+        <div class="tarjeta proxima">
+          <h3>Próxima fecha especial</h3>
+          <p class="titulo-fecha" id="prox-titulo"></p>
+          <div class="cuenta-atras" id="prox-cuenta"></div>
+          <p id="prox-fecha" style="margin:4px 0 0"></p>
+        </div>
+        <div class="tarjeta">
+          <h3>Días que cuentan</h3>
+          <ul class="hitos" id="hitos"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Nuestros recuerdos -->
+    <section class="seccion" id="recuerdos" hidden>
+      <h2>Nuestros recuerdos</h2>
+      <div class="pestanas" role="tablist">
+        <button role="tab" id="tab-album" aria-selected="true" aria-controls="panel-album">Álbum</button>
+        <button role="tab" id="tab-rompe" aria-selected="false" aria-controls="panel-rompe">Rompecabezas</button>
+      </div>
+      <div id="panel-album" role="tabpanel" aria-labelledby="tab-album">
+        <div class="bloque-pequenos" id="pequenos"></div>
+        <div class="polaroids" id="polaroids"></div>
+      </div>
+      <div id="panel-rompe" role="tabpanel" aria-labelledby="tab-rompe" hidden>
+        <p class="intro" style="text-align:center;margin:0 0 10px;color:var(--lavanda)">Elige una foto y un tamaño. Toca una pieza y luego otra para cambiarlas de lugar, o arrástralas.</p>
+        <div class="elige-foto" id="rompe-fotos" role="group" aria-label="Elige la foto"></div>
+        <div class="rompe-barra">
+          <div class="fila-botones" style="margin:0" id="rompe-tamanos" role="group" aria-label="Tamaño"></div>
+          <span class="dato" id="rompe-tiempo">0:00</span>
+          <span class="dato" id="rompe-mov">0 movimientos</span>
+        </div>
+        <div class="fila-botones" style="margin-top:0">
+          <button class="boton sec" id="rompe-ref" aria-pressed="false">Ver foto de referencia</button>
+          <button class="boton" id="rompe-reiniciar">Mezclar de nuevo</button>
+        </div>
+        <img class="referencia" id="rompe-referencia" alt="Foto de referencia" hidden>
+        <div class="tablero-wrap"><div class="tablero" id="tablero" aria-label="Tablero del rompecabezas"></div></div>
+        <div class="mensaje-ok" id="rompe-ok" hidden></div>
+      </div>
+    </section>
+
+    <!-- 3. Nuestra historia (línea del tiempo) -->
+    <section class="seccion" id="historia" hidden>
+      <h2>Nuestra historia</h2>
+      <p class="intro">Los momentos que nos trajeron hasta aquí.</p>
+      <div class="linea" id="linea"></div>
+    </section>
+
+    <!-- 4. Cartas -->
+    <section class="seccion" id="cartas" hidden>
+      <h2>Cartas para ti</h2>
+      <p class="intro">Toca un sobre para abrirlo. Algunos solo se abren en fechas especiales.</p>
+      <div class="sobres" id="sobres"></div>
+    </section>
+
+    <!-- 4b. Nuestro libro (libro digital con hojas que se pasan) -->
+    <section class="seccion" id="libro" hidden>
+      <h2>Nuestro libro</h2>
+      <p class="intro" id="libro-intro">Nuestra historia como un libro digital: pasa las hojas y escribe en ellas.</p>
+
+      <div class="libro-barra" id="libro-barra">
+        <button type="button" id="libro-editar" class="libro-boton">✏️ Editar</button>
+        <button type="button" id="libro-nueva" class="libro-boton libro-solo-edit" hidden>+ Página</button>
+        <button type="button" id="libro-borrar" class="libro-boton libro-solo-edit" hidden>− Página</button>
+        <button type="button" id="libro-descargar" class="libro-boton libro-solo-edit" hidden>⬇ Guardar archivo</button>
+        <button type="button" id="libro-cargar" class="libro-boton libro-solo-edit" hidden>⬆ Cargar archivo</button>
+        <button type="button" id="libro-reiniciar" class="libro-boton libro-solo-edit" hidden>↺ Reiniciar</button>
+        <span class="libro-guardado" id="libro-guardado" hidden>✓ Guardado</span>
+      </div>
+
+      <div class="libro-zona" id="libro-zona">
+        <div class="libro" id="libro-3d" aria-label="Nuestro libro, hojas para pasar">
+          <div class="libro-lomo" aria-hidden="true"></div>
+          <!-- las hojas las monta js/libro.js -->
+        </div>
+      </div>
+
+      <div class="libro-controles">
+        <button type="button" id="libro-ant" class="libro-nav" aria-label="Hoja anterior">◀</button>
+        <span class="libro-pag" id="libro-pag" aria-live="polite">1</span>
+        <button type="button" id="libro-sig" class="libro-nav" aria-label="Hoja siguiente">▶</button>
+      </div>
+
+      <p class="libro-ayuda" id="libro-ayuda"></p>
+      <input type="file" id="libro-json-input" accept="application/json,.json" class="solo-lectores" aria-label="Cargar un libro guardado en archivo .json">
+    </section>
+
+    <!-- 5. Nuestro mundo (juego) -->
+    <section class="seccion" id="mundo" hidden>
+      <h2>Nuestro mundo</h2>
+      <div class="mundo-menu" id="mundo-menu">
+        <p class="intro" style="margin-bottom:0">Cruza el reino y llega al castillo para encontrarte con la princesa.</p>
+        <div class="niveles" id="niveles"></div>
+        <div class="tarjeta oscura">
+          <div class="skins-dos">
+            <div><h3>Él</h3><div class="elige-skin" id="skins-j"></div></div>
+            <div><h3>Ella</h3><div class="elige-skin" id="skins-p"></div></div>
+          </div>
+        </div>
+        <div class="tarjeta oscura" id="grandes-caja">
+          <h3>🪙 Monedas grandes</h3>
+          <p class="intro">Una escondida en cada nivel. Al conseguirla queda apuntada con las vidas, el tiempo y el nivel con el que la lograste.</p>
+          <ul class="grandes-lista" id="grandes-lista"></ul>
+        </div>
+        <ul class="controles-ayuda">
+          <li><kbd>←</kbd> <kbd>→</kbd> mover</li>
+          <li><kbd>↑</kbd> o <kbd>Espacio</kbd> saltar</li>
+          <li><kbd>↓</kbd> agacharse</li>
+          <li><kbd>Shift</kbd> correr</li>
+          <li><kbd>X</kbd> disparar</li>
+          <li><kbd>P</kbd> pausa</li>
+        </ul>
+      </div>
+      <div class="juego" id="juego" hidden>
+        <p class="aviso-girar">Tip: gira el celular en horizontal para jugar más cómodo.</p>
+        <div class="hud" id="hud"></div>
+        <div class="lienzo-wrap">
+          <canvas id="lienzo" width="800" height="416" aria-label="Juego de plataformas"></canvas>
+          <div class="toast-juego" id="toast-juego" hidden></div>
+          <div class="capa" id="capa" hidden></div>
+        </div>
+        <div class="tactil" id="tactil">
+          <div class="bloque">
+            <button data-k="izq" aria-label="Izquierda">◀</button>
+            <button data-k="der" aria-label="Derecha">▶</button>
+          </div>
+          <div class="bloque">
+            <button data-k="correr" aria-label="Correr (interruptor)" aria-pressed="false" style="font-size:.7rem">Correr</button>
+            <button data-k="abajo" aria-label="Agacharse">▼</button>
+            <button data-k="disparo" aria-label="Disparar">✦</button>
+            <button class="grande" data-k="salto" aria-label="Saltar">▲</button>
+          </div>
+        </div>
+        <div class="fila-botones">
+          <button class="boton sec" id="juego-pausa">Pausa</button>
+          <button class="boton sec" id="juego-sonido" aria-pressed="true">Sonido: sí</button>
+          <button class="boton sec" id="juego-salir">Elegir nivel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5b. Atrapar corazones (mini-juego arcade) -->
+    <section class="seccion" id="corazones" hidden>
+      <h2>Atrapar corazones</h2>
+      <p class="intro">Mueve a Él y atrapa lo que cae del cielo antes de que toque el suelo.</p>
+      <div id="corazones-menu" class="mundo-menu">
+        <div class="tarjeta oscura">
+          <h3>Cómo se juega</h3>
+          <ul class="controles-ayuda">
+            <li>💜 corazón lila: puntos</li>
+            <li>🌹 rosa lila: muchos puntos (rara)</li>
+            <li>⭐ estrella: doble puntos unos segundos</li>
+            <li>🖤 corazón negro: pierde un corazón</li>
+          </ul>
+          <p class="dato-center">Tienes 60 segundos y 3 corazones. Tu mejor marca: <b id="coraz-mejor">0</b></p>
+        </div>
+        <div class="fila-botones"><button class="boton" id="coraz-jugar" type="button">¡Jugar!</button></div>
+      </div>
+      <div id="corazones-juego" hidden>
+        <div class="hud">
+          <div class="grupo"><span id="coraz-puntos">0</span><span>pts</span></div>
+          <div class="grupo" id="coraz-vidas" aria-label="Corazones"></div>
+          <div class="grupo"><span id="coraz-tiempo">60</span><span>s</span></div>
+        </div>
+        <div class="lienzo-wrap">
+          <canvas id="lienzo-corazones" width="800" height="416" aria-label="Juego de atrapar corazones"></canvas>
+          <div class="capa" id="coraz-capa" hidden></div>
+        </div>
+        <div class="tactil" id="coraz-tactil">
+          <div class="bloque">
+            <button data-k="izq" aria-label="Izquierda">◀</button>
+            <button data-k="der" aria-label="Derecha">▶</button>
+          </div>
+        </div>
+        <div class="fila-botones">
+          <button class="boton sec" id="coraz-salir" type="button">Menú del juego</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Nuestro Bosque (aventura cooperativa — ETAPAS 1-2: menú, fondo animado y motor del juego) -->
+    <section class="seccion" id="bosque" hidden>
+      <h2 class="solo-lectores">Nuestro Bosque</h2>
+      <div class="bosque" id="bosque-caja">
+
+        <!-- Fondo de bosque mágico: lo dibuja js/bosque.js -->
+        <div class="bosque-escena" aria-hidden="true">
+          <canvas id="bosque-fondo"></canvas>
+          <canvas id="bosque-arboles"></canvas>
+          <div class="bosque-seres" id="bosque-seres"></div>
+          <div class="bosque-luz"></div>
+        </div>
+
+        <!-- 1) Pantalla de inicio -->
+        <div class="bosque-pantalla" id="bp-inicio">
+          <div class="bp-logo">
+            <h3>NUESTRO BOSQUE</h3>
+            <p>Una aventura en pareja</p>
+          </div>
+          <button class="bp-boton bp-oro" id="bp-empezar" type="button">▶ PULSA PARA EMPEZAR</button>
+        </div>
+
+        <!-- 2) Menú principal -->
+        <div class="bosque-pantalla" id="bp-menu" hidden>
+          <div class="bp-logo bp-logo-menor">
+            <h3>NUESTRO BOSQUE</h3>
+            <p>Una aventura en pareja</p>
+          </div>
+          <div class="bp-botones">
+            <button class="bp-boton bp-oro" data-bp="jugar" type="button">▶ JUGAR</button>
+            <button class="bp-boton bp-lila" data-bp="opciones" type="button">⚙ OPCIONES</button>
+            <button class="bp-boton bp-lila" data-bp="record" type="button">🏆 RÉCORDS</button>
+          </div>
+        </div>
+
+        <!-- 3) Selección de partida (ETAPA 6: los cinco niveles oficiales) -->
+        <div class="bosque-pantalla" id="bp-jugar" hidden>
+          <h3 class="bp-titulo">Elige tu camino</h3>
+          <div class="bp-niveles" id="bp-niveles"></div>
+          <p class="bp-nota" id="bp-nota-jugar"></p>
+          <button class="bp-boton bp-oro" data-bp="motor" type="button">🧪 PROBAR EL MOTOR (escena de prueba)</button>
+          <button class="bp-boton bp-lila" data-bp="menu" type="button">◀ VOLVER</button>
+        </div>
+
+        <!-- 4) Juego: escena de prueba o nivel oficial (ETAPA 6) -->
+        <div class="bosque-pantalla" id="bp-motor" hidden>
+          <div class="bp-juego-barra">
+            <span class="bp-chip bp-chip-oro" id="bp-chip-escena">🧪 ESCENA DE PRUEBA</span>
+            <span class="bp-chip" id="bp-activo">controlando: 👦 ÉL</span>
+            <span class="bp-chip" id="bp-ayuda">TAB cambia · A/D mover · W saltar · J ataque · K defensa · Esc salir</span>
+            <!-- FASE 2.12.4: dos botones DISCRETOS (no tapan el juego) -->
+            <button class="bp-mini" id="bp-pausa" type="button" aria-label="Pausar la partida" title="Pausa (tecla P)">⏸</button>
+            <button class="bp-mini" id="bp-pantalla" type="button" aria-label="Pantalla completa" title="Pantalla completa (F11 o este botón)">⛶</button>
+          </div>
+          <div class="bp-lienzo-wrap">
+            <canvas id="bosque-lienzo" width="800" height="416" aria-label="Nuestro Bosque: aventura en pareja"></canvas>
+
+            <!-- ETAPA 6: pantalla de nivel completado (pliego §20) -->
+            <div class="bp-panel" id="bp-completado" hidden role="dialog" aria-modal="true" aria-labelledby="bp-comp-titulo">
+              <div class="bp-panel-caja">
+                <h4 id="bp-comp-titulo">¡NIVEL COMPLETADO!</h4>
+                <p class="bp-comp-nombre" id="bp-comp-nombre"></p>
+                <p class="bp-comp-puntos">⭐ <b id="bp-comp-puntos">0</b></p>
+                <ul class="bp-comp-lista">
+                  <li>💎 Cristales: <b id="bp-comp-cristales">0/0</b></li>
+                  <li>❤️ Corazones: <b id="bp-comp-corazones">0/0</b></li>
+                  <li>🪙 Monedas: <b id="bp-comp-monedas">0/0</b></li>
+                </ul>
+                <p class="bp-comp-linea">⏱ <b id="bp-comp-tiempo">00:00</b></p>
+                <p class="bp-comp-estrellas" id="bp-comp-estrellas">☆☆☆☆☆</p>
+                <ul class="bp-comp-bonus" id="bp-comp-bonus"></ul>
+                <p class="bp-comp-record" id="bp-comp-record"></p>
+                <p class="bp-comp-final" id="bp-comp-final" hidden></p>
+                <p class="bp-comp-celebra">
+                  <img id="bp-comp-hip" alt="Él celebra" draggable="false">
+                  <img id="bp-comp-hella" alt="Ella celebra" draggable="false">
+                </p>
+                <button class="bp-boton bp-oro" id="bp-comp-seguir" type="button">[ CONTINUAR ]</button>
+              </div>
+            </div>
+
+            <!-- FASE 2.12.4: MENÚ DE PAUSA (solo juego + HUD) -->
+            <div class="bp-panel" id="bp-pausa-menu" hidden role="dialog" aria-modal="true" aria-labelledby="bp-pausa-titulo">
+              <div class="bp-panel-caja bp-pausa-caja">
+                <h4 id="bp-pausa-titulo">⏸ PAUSA</h4>
+                <div class="bp-pausa-botones">
+                  <button class="bp-boton bp-oro" id="pz-continuar" type="button">[ CONTINUAR ]</button>
+                  <button class="bp-boton bp-lila" id="pz-musica" type="button" aria-pressed="true">♪ Música: sí</button>
+                  <label class="bp-rango bp-pausa-rango">
+                    <span>Volumen de la música</span>
+                    <input type="range" id="pz-musica-vol" min="0" max="100" step="5">
+                    <b id="pz-musica-vol-val">70</b>
+                  </label>
+                  <button class="bp-boton bp-lila" id="pz-efectos" type="button" aria-pressed="true">✨ Efectos: sí</button>
+                  <label class="bp-rango bp-pausa-rango">
+                    <span>Volumen de los efectos</span>
+                    <input type="range" id="pz-efectos-vol" min="0" max="100" step="5">
+                    <b id="pz-efectos-vol-val">70</b>
+                  </label>
+                  <button class="bp-boton bp-lila" id="pz-controles" type="button" aria-expanded="false">🎮 Controles</button>
+                  <button class="bp-boton bp-lila" id="pz-reiniciar" type="button">↺ Reiniciar nivel</button>
+                  <button class="bp-boton bp-lila" id="pz-bosque" type="button">🌲 Menú del Bosque</button>
+                  <button class="bp-boton bp-lila" id="pz-principal" type="button">🏠 Menú principal</button>
+                </div>
+                <div class="bp-pausa-controles" id="pz-controles-caja" hidden>
+                  <ul>
+                    <li><kbd>TAB</kbd> cambiar de personaje</li>
+                    <li><kbd>A</kbd> <kbd>D</kbd> moverse · <kbd>W</kbd> saltar</li>
+                    <li><kbd>J</kbd> ataque (dagas) · <kbd>K</kbd> defensa y activar</li>
+                    <li><kbd>Ñ</kbd> magia de ella · <kbd>Q</kbd> espera/llama</li>
+                    <li><kbd>Esc</kbd> salir de la partida · <kbd>P</kbd> pausa</li>
+                  </ul>
+                </div>
+                <p class="bp-pausa-confirmar" id="pz-confirmar" hidden>
+                  <span id="pz-confirmar-texto">¿Seguro? Hay progreso en la partida.</span>
+                  <button class="bp-boton bp-oro" id="pz-si" type="button">Sí, salir</button>
+                  <button class="bp-boton bp-lila" id="pz-no" type="button">No</button>
+                </p>
+                <p class="bp-nota bp-pausa-nota">La partida está PARADA del todo: nada se mueve hasta continuar.</p>
+              </div>
+            </div>
+          </div>
+          <p class="bp-nota" id="bp-nota-motor">Recorre el bosque con los dos: él ataca con la daga y se defiende con el escudo, ella lanza magia con Ñ y activa plantas y puertas con K. Recoge monedas, cristales, flores, corazones y estrellas, y llega a la meta marcada con Z.</p>
+          <button class="bp-boton bp-lila" data-bp="jugar" type="button">◀ VOLVER</button>
+        </div>
+
+        <!-- 4) Opciones -->
+        <div class="bosque-pantalla" id="bp-opciones" hidden>
+          <h3 class="bp-titulo">⚙ Opciones</h3>
+          <div class="bp-opciones">
+            <label class="bp-rango">
+              <span>Música</span>
+              <input type="range" id="bp-musica" min="0" max="100" step="5">
+              <b id="bp-musica-val">70</b>
+            </label>
+            <label class="bp-rango">
+              <span>Efectos</span>
+              <input type="range" id="bp-efectos" min="0" max="100" step="5">
+              <b id="bp-efectos-val">70</b>
+            </label>
+            <fieldset class="bp-controles">
+              <legend>Controles</legend>
+              <label><input type="checkbox" id="bp-teclado"> Teclado</label>
+              <label><input type="checkbox" id="bp-movil"> Móvil</label>
+            </fieldset>
+          </div>
+          <button class="bp-boton bp-lila" data-bp="menu" type="button">◀ VOLVER</button>
+        </div>
+
+        <!-- 5) Récords -->
+        <div class="bosque-pantalla" id="bp-record" hidden>
+          <h3 class="bp-titulo">🏆 Récords</h3>
+          <table class="bp-tabla">
+            <tbody id="bp-record-filas"></tbody>
+            <tfoot>
+              <tr><th scope="row">Récord total</th><td id="bp-record-total">—</td></tr>
+            </tfoot>
+          </table>
+          <p class="bp-nota" id="bp-nota-record"></p>
+          <button class="bp-boton bp-lila" data-bp="menu" type="button">◀ VOLVER</button>
+        </div>
+
+        <!-- ETAPA 8: escenas de historia (§18 introducción y conversaciones
+             entre niveles, §19 escena final con el beso y el ❤️ FIN) -->
+        <div class="bosque-pantalla bp-escena" id="bp-escena" hidden>
+          <div class="esc-marco">
+            <canvas id="esc-lienzo" width="800" height="416" aria-hidden="true"></canvas>
+
+            <!-- Frase grande: introducción (§18) y frases del final (§19) -->
+            <p class="esc-frase" id="esc-frase" hidden></p>
+
+            <!-- Conversación entre niveles: retrato + nombre + línea (§18) -->
+            <div class="esc-caja" id="esc-caja" hidden>
+              <img class="esc-retrato" id="esc-retrato" alt="" draggable="false" hidden>
+              <span class="esc-habla">
+                <b class="esc-quien" id="esc-quien"></b>
+                <span class="esc-texto" id="esc-texto"></span>
+              </span>
+            </div>
+
+            <!-- Cierre de la escena final (§19): ❤️ FIN + botones -->
+            <div class="esc-fin" id="esc-fin" hidden>
+              <p class="esc-corazon" id="esc-corazon">❤️</p>
+              <h4 class="esc-titulo" id="esc-fin-titulo">FIN</h4>
+              <div class="esc-botones">
+                <button type="button" class="bp-boton bp-oro" id="esc-jugar">[ JUGAR DE NUEVO ]</button>
+                <button type="button" class="bp-boton bp-lila" id="esc-menu">[ MENÚ PRINCIPAL ]</button>
+              </div>
+            </div>
+
+            <p class="esc-aviso" id="esc-aviso">ENTER o clic para seguir</p>
+          </div>
+          <button type="button" class="bp-boton bp-lila esc-saltar" id="esc-saltar">⏭ Saltar escena</button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 7. Quiz ¿cuánto me conoces? -->
+    <section class="seccion" id="quiz" hidden>
+      <h2>¿Cuánto me conoces?</h2>
+      <p class="intro">Ocho preguntas sobre nosotros. Se cambian en config.js si quieres hacerlas más difíciles.</p>
+      <p class="progreso-sorpresas">Mejor marca: <b id="quiz-mejor">0</b></p>
+      <div id="quiz-caja"></div>
+    </section>
+
+    <!-- 8. Búsqueda del tesoro -->
+    <section class="seccion" id="tesoro" hidden>
+      <h2>Búsqueda del tesoro</h2>
+      <p class="intro" id="tesoro-intro"></p>
+      <div id="tesoro-caja"></div>
+    </section>
+
+    <!-- 9. Citas en pixel art -->
+    <section class="seccion" id="citas" hidden>
+      <h2>Citas en pixel art</h2>
+      <div id="citas-menu" class="mundo-menu">
+        <p class="intro" id="citas-intro"></p>
+        <p class="intro">Vive una cita a la vez. Cada decisión la puede cambiar, y hay varios finales por descubrir.</p>
+        <div class="fila-botones"><button class="boton" id="citas-empezar" type="button">Empezar la cita</button></div>
+        <div class="tarjeta oscura">
+          <h3>Finales descubiertos</h3>
+          <p class="dato-center" id="citas-progreso"></p>
+          <div id="citas-finales" class="citas-finales"></div>
+        </div>
+      </div>
+      <div id="citas-juego" hidden>
+        <p class="cita-lugar" id="cita-lugar-actual"></p>
+        <div class="lienzo-wrap">
+          <canvas id="lienzo-citas" width="800" height="416" aria-label="Escena de la cita"></canvas>
+        </div>
+        <div class="cita-caja">
+          <p class="cita-quien" id="cita-quien"></p>
+          <p class="cita-texto" id="cita-texto"></p>
+          <div class="fila-botones" id="cita-acciones"></div>
+        </div>
+        <div class="fila-botones">
+          <button class="boton sec" id="cita-reiniciar" type="button">Volver a empezar</button>
+          <button class="boton sec" id="cita-salir" type="button">Ver finales</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. Recompensas (antes «Sorpresas»: mismos logros, ahora con premio) -->
+    <section class="seccion" id="sorpresas" hidden>
+      <h2>Recompensas</h2>
+      <p class="intro">Completa un logro de la página y gana un premio de verdad. Cada uno queda marcado como completado aquí, junto con lo que te ganaste.</p>
+      <p class="progreso-sorpresas" id="sorp-progreso"></p>
+      <div class="ganados" id="sorp-ganados" hidden>
+        <h3>Lo que has ganado</h3>
+        <ul id="sorp-premios"></ul>
+      </div>
+      <div class="sorpresas" id="sorp-lista"></div>
+    </section>
+  </main>
+
+  <p class="pie" id="pie"></p>
+
+  <script src="config.js"></script>
+  <script src="ediciones.js"></script>          <!-- textos editados con ?editar=1 (puede regenerarse) -->
+  <script src="js/aplicar-ediciones.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/motor.js"></script>
+  <script src="js/niveles.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/personajes.js"></script>
+  <script src="js/tiempo.js"></script>
+  <script src="js/recuerdos.js"></script>
+  <script src="js/contenido.js"></script>
+  <script src="js/libro.js"></script>               <!-- Nuestro libro: hojas, edición y fotos -->
+  <script src="js/juego.js"></script>
+  <script src="js/musica.js"></script>
+  <script src="js/spotify.js"></script>
+  <script src="js/ajustes.js"></script>            <!-- FASE 4: preferencias globales fuera de los módulos -->
+  <script src="js/corazones.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/tesoro.js"></script>
+  <script src="js/citas.js"></script>
+  <script src="js/bosque-skins.js"></script>       <!-- FASE 2.1: skins universales (apariencia) -->
+  <script src="js/bosque-assets.js"></script>      <!-- FASE 2.2: recursos universales PNG/spritesheets -->
+  <script src="js/bosque-anim.js"></script>        <!-- FASE 2.3: animación universal (12 estados) -->
+  <script src="js/bosque-efectos.js"></script>      <!-- FASE 2.7: efectos visuales universales (14) -->
+  <script src="js/bosque-biomas.js"></script>       <!-- FASE 2.8: ocho biomas de pantalla -->
+  <script src="js/bosque-enemigos.js"></script>
+  <script src="js/bosque-enemigos-nuevos.js"></script> <!-- FASE 2.5: 10 enemigos nuevos (catálogo + IA) -->
+  <script src="js/bosque-enemigos-212.js"></script><!-- FASE 2.12.3: 5 enemigos más (catálogo + IA) -->
+  <script src="js/bosque-jefe.js"></script>
+  <script src="js/bosque-jefes-nuevos.js"></script><!-- FASE 2.6: 4 jefes nuevos (registro) -->
+  <script src="js/bosque-motor.js"></script>
+  <script src="js/bosque-juego.js"></script>
+  <script src="js/bosque.js"></script>
+  <script src="js/bosque-escena.js"></script>     <!-- ETAPA 8: historia y escenas (§18-§19) -->
+  <script src="js/bosque-niveles.js"></script>    <!-- ETAPA 10: modelo de niveles (capas, objetos con ID) -->
+  <script src="js/bosque-bloques.js"></script>   <!-- FASE 2.12.2: catálogo de bloques -->
+  <script src="js/bosque-editor-herr.js"></script><!-- ETAPA 10: herramientas + historial de comandos -->
+  <script src="js/bosque-editor-guardado.js"></script> <!-- ETAPA 10: borradores y proyectos -->
+  <script src="js/bosque-editor.js"></script>    <!-- editor de niveles: index.html?editor=1 -->
+  <script src="js/editor-contenido.js"></script> <!-- editor de textos: index.html?editar=1 -->
+  <script src="js/boton-editores.js"></script>   <!-- botón ✎ que abre los dos editores -->
+  <script>APP.iniciar();</script>
+</body>
+</html>

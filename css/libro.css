@@ -1,0 +1,227 @@
+/* ============================================================
+   NUESTRO LIBRO — hojas de papel que se pasan (sección #libro)
+   Estructura: .libro (perspectiva) → .hoja (gira sobre el lomo,
+   transform-origin izquierda) → dos .cara: frontal (derecha) y
+   trasera (izquierda, rotada 180°). El lomo queda en el centro.
+   Paleta del sitio: papel cálido sobre ciruela, títulos en lila.
+   ============================================================ */
+
+.libro-barra {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px; margin: 0 auto 14px; max-width: 720px;
+}
+.libro-boton {
+  background: var(--ciruela-2); color: var(--blanco);
+  border: 2px solid var(--lila); border-radius: 999px;
+  padding: 7px 14px; font-size: .85rem; font-weight: 700;
+  transition: background .15s ease, transform .1s ease;
+}
+.libro-boton:hover { background: var(--violeta); transform: translateY(-1px); }
+.libro-guardado { color: var(--rosa); font-size: .82rem; font-weight: 700; animation: aparecer .3s ease both; }
+
+/* ---------- Zona del libro ---------- */
+.libro-zona { display: flex; justify-content: center; padding: 4px 0 2px; }
+.libro {
+  position: relative;
+  width: min(700px, 96vw);
+  aspect-ratio: 700 / 470;             /* doble página (dos hojas de 350×470) */
+  perspective: 1700px;
+  perspective-origin: 50% 50%;
+}
+.libro::after {                         /* sombra del libro sobre la mesa */
+  content: ""; position: absolute; left: 3%; right: 3%; bottom: -16px; height: 28px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0) 70%);
+  z-index: -1; pointer-events: none;
+}
+.libro-lomo {                           /* sombra del centro, siempre encima */
+  position: absolute; left: 50%; top: 0; bottom: 0; width: 26px;
+  transform: translateX(-50%); z-index: 9500; pointer-events: none;
+  background: linear-gradient(90deg,
+    rgba(41, 26, 53, 0) 0%, rgba(41, 26, 53, .30) 42%,
+    rgba(41, 26, 53, .46) 50%, rgba(41, 26, 53, .30) 58%, rgba(41, 26, 53, 0) 100%);
+}
+
+/* ---------- Hojas ---------- */
+.hoja {
+  position: absolute; top: 0; left: 50%;
+  width: 50%; height: 100%;
+  transform-style: preserve-3d;
+  transform-origin: left center;
+  transition: transform .8s cubic-bezier(.42, 0, .28, 1);
+  will-change: transform;
+}
+.cara {
+  position: absolute; inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  background: linear-gradient(160deg, #fffdf7 0%, #fdf5ec 100%);
+  color: var(--ciruela);
+  border: 1px solid rgba(106, 61, 145, .30);
+}
+.cara-atras { transform: rotateY(180deg); }
+.cara-vacia { background: linear-gradient(160deg, #fbf7f1 0%, #f6efe6 100%); }
+/* sombra interior hacia el lomo (el canto de la cara frontal que mira
+   al centro es su izquierdo; el de la trasera, cuando ya está pasada, es su derecho) */
+.cara::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 24px;
+  z-index: 3; pointer-events: none;
+}
+.cara-frente::after { left: 0; background: linear-gradient(90deg, rgba(41, 26, 53, .22), rgba(41, 26, 53, 0)); }
+.cara-atras::after  { right: 0; background: linear-gradient(270deg, rgba(41, 26, 53, .22), rgba(41, 26, 53, 0)); }
+.libro:not(.libro--editando) .cara { cursor: pointer; }
+
+/* ---------- Contenido de una página ---------- */
+.pagina {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; gap: 8px;
+  height: 100%; padding: 26px 26px 24px;
+}
+.pagina-titulo {
+  margin: 0; font-family: var(--serif); font-style: italic; font-weight: 700;
+  font-size: 1.08rem; color: var(--violeta); line-height: 1.25;
+}
+.pagina-vista {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  white-space: pre-wrap; word-break: break-word;
+  font-size: clamp(.84rem, 1.7vw, .95rem); line-height: 1.62;
+  padding-right: 4px;
+}
+.pagina-vista::-webkit-scrollbar { width: 6px; }
+.pagina-vista::-webkit-scrollbar-thumb { background: rgba(106, 61, 145, .35); border-radius: 6px; }
+.pagina-vacia {
+  margin: auto; text-align: center; color: #a586c4; font-style: italic; font-size: .84rem;
+}
+.pagina-foto img {
+  width: 100%; max-height: 44%; object-fit: contain; margin: 0 auto;
+  border: 3px solid rgba(106, 61, 145, .32); border-radius: 10px; background: #fff;
+}
+
+/* ---------- Portada ---------- */
+.cara-portada { background: linear-gradient(160deg, #fbeef7 0%, #f2e2f3 100%); }
+.pagina-portada { align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.pagina-portada::before { content: "❦"; font-size: 1.7rem; color: var(--lila); line-height: 1; }
+.pagina-portada .pagina-titulo { font-size: clamp(1.4rem, 3.4vw, 2rem); }
+.pagina-portada .pagina-vista { flex: 0 1 auto; font-style: italic; text-align: center; }
+
+/* ---------- Modo edición (✗ se cambia .libro--editando) ---------- */
+.pagina-inp-titulo, .pagina-inp-texto, .pagina-foto-ctl { display: none; }
+.libro--editando .pagina-vista,
+.libro--editando .pagina-portada .pagina-vista,
+.libro--editando .pagina-titulo,
+.libro--editando .pagina-vacia { display: none; }
+.libro--editando .pagina-inp-titulo { display: block; }
+.libro--editando .pagina-inp-texto { display: block; }
+.libro--editando .pagina-foto-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.libro--editando .cara { cursor: text; }
+.libro--editando .cara-frente, .libro--editando .cara-atras { cursor: text; }
+
+.pagina-inp-titulo {
+  width: 100%; background: transparent; border: 0; border-bottom: 2px dashed var(--lila);
+  font-family: var(--serif); font-style: italic; font-weight: 700; font-size: 1.02rem;
+  color: var(--violeta); padding: 2px 0;
+}
+.pagina-inp-titulo::placeholder { color: #b79ad2; }
+.pagina-inp-texto {
+  flex: 1 1 auto; min-height: 0; width: 100%; resize: none;
+  background: rgba(255, 255, 255, .62); border: 1px dashed var(--lila); border-radius: 10px;
+  padding: 8px 10px; font-family: var(--sans); font-size: .88rem; line-height: 1.55;
+  color: var(--ciruela); caret-color: var(--violeta);
+}
+.pagina-inp-texto::placeholder { color: #a586c4; }
+.pagina-portada .pagina-inp-titulo, .pagina-portada .pagina-inp-texto { text-align: center; }
+.pagina-foto-ctl { justify-content: center; }
+.pagina-boton {
+  background: var(--ciruela-2); color: var(--blanco);
+  border: 2px solid var(--lila); border-radius: 999px;
+  padding: 4px 11px; font-size: .74rem; font-weight: 700;
+  transition: background .15s ease;
+}
+.pagina-boton:hover { background: var(--violeta); }
+
+/* ---------- Controles de navegación ---------- */
+.libro-controles {
+  display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px;
+}
+.libro-nav {
+  width: 46px; height: 46px; border-radius: 50%;
+  background: var(--ciruela-2); border: 3px solid var(--lila);
+  color: var(--blanco); font-size: 1.05rem; line-height: 1;
+  transition: background .15s ease, transform .1s ease;
+}
+.libro-nav:hover { background: var(--violeta); transform: translateY(-1px); }
+.libro-nav:disabled { opacity: .35; cursor: default; transform: none; background: var(--ciruela-2); }
+.libro-pag {
+  min-width: 116px; text-align: center;
+  color: var(--lavanda); font-weight: 700; font-size: .9rem;
+}
+.libro-ayuda {
+  margin: 12px auto 0; max-width: 560px; text-align: center;
+  color: var(--lavanda); font-size: .8rem; line-height: 1.5;
+}
+
+/* ---------- Móvil: una sola página por hoja ---------- */
+@media (max-width: 759px) {
+  .libro { width: min(360px, 94vw); aspect-ratio: 350 / 470; }
+  /* la hoja ocupa todo el lienzo y gira sobre su borde izquierdo */
+  .hoja { left: 0; width: 100%; }
+  /* el lomo pasa a estar en el borde izquierdo */
+  .libro-lomo {
+    left: 0; transform: none; width: 14px;
+    background: linear-gradient(90deg, rgba(41, 26, 53, .42), rgba(41, 26, 53, 0) 100%);
+  }
+  .pagina { padding: 20px 18px 18px; }
+  .pagina-vista { font-size: .86rem; }
+  .libro-pag { min-width: 96px; font-size: .84rem; }
+  .libro-nav { width: 42px; height: 42px; }
+}
+
+/* ---------- Sin animaciones (opción del sistema) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .hoja { transition-duration: .01s; }
+}
+
+/* ============================================================
+   FASE 2 — acabados visuales del libro
+   Se conserva su geometría, el volteo de hojas y los controles.
+   ============================================================ */
+.libro-barra .libro-boton,
+.libro-nav,
+.pagina-boton {
+  background: linear-gradient(140deg, var(--en-boton-a), var(--en-boton-b));
+  color: var(--en-book-page-a); border-color: var(--en-borde);
+  box-shadow: 0 3px 0 rgba(39,22,54,.28);
+}
+.libro-barra .libro-boton:hover,
+.libro-nav:hover:not(:disabled),
+.pagina-boton:hover {
+  background: linear-gradient(140deg, var(--en-boton-hover-a), var(--en-boton-hover-b));
+  box-shadow: 0 5px 12px rgba(13,7,23,.2); transform: translateY(-1px);
+}
+.libro-nav:disabled { box-shadow: none; }
+.libro-guardado { color: var(--en-rosa); }
+
+.cara {
+  background: linear-gradient(155deg, var(--en-book-page-a) 0%, var(--en-book-page-b) 100%);
+  border-color: var(--en-borde-suave);
+}
+.cara-vacia { background: linear-gradient(155deg, var(--en-book-page-vacia-a) 0%, var(--en-book-page-vacia-b) 100%); }
+.cara-frente::after { background: linear-gradient(90deg, var(--en-book-shadow, rgba(45,29,59,.18)), transparent); }
+.cara-atras::after { background: linear-gradient(270deg, var(--en-book-shadow, rgba(45,29,59,.18)), transparent); }
+.pagina-titulo { color: var(--en-book-titulo); }
+.pagina-vista { color: var(--en-book-ink); }
+.pagina-vacia { color: var(--en-book-tinta-suave); }
+.pagina-foto img { border-color: var(--en-borde-suave); background: var(--en-book-page-a); box-shadow: 0 5px 14px var(--en-sombra); }
+
+.cara-portada {
+  background:
+    radial-gradient(circle at 50% 28%, var(--en-book-glow, rgba(255,255,255,.78)), transparent 44%),
+    linear-gradient(145deg, var(--en-book-portada-a) 0%, var(--en-book-portada-b) 100%);
+}
+.pagina-portada::before { color: var(--en-lila); }
+.pagina-inp-titulo { border-bottom-color: var(--en-lila); }
+.pagina-inp-texto { background: var(--en-book-input, rgba(255,255,255,.78)); border-color: var(--en-borde); }
+.pagina-inp-titulo:focus-visible, .pagina-inp-texto:focus-visible { outline-color: var(--en-rosa); }
+.pagina-boton { border-radius: 12px; }
+.libro-pag { color: var(--en-suave); }
+.libro-ayuda { color: var(--en-suave); }

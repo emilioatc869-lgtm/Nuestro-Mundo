@@ -1,0 +1,21 @@
+# Aquí va la música
+
+Si quieres el botón de play/pause (y no solo el enlace), deja aquí tu archivo de audio
+con exactamente este nombre:
+
+```
+assets/musica.mp3
+```
+
+y en `../config.js` pon:
+
+```js
+cancion: {
+  ...
+  archivo: "assets/musica.mp3",
+  ...
+}
+```
+
+También valen `.ogg` o `.m4a` (cambia la extensión en `archivo`).
+Ten en cuenta que la música es opcional: con poner solo el `enlace` de YouTube/Spotify ya funciona.

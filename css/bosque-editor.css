@@ -1,0 +1,360 @@
+/* ============================================================
+   EDITOR DE NIVELES 2.0 — estilos
+   ------------------------------------------------------------
+   Se carga SIEMPRE desde index.html, pero todas las reglas van
+   con clases .ed-* / #ed-*: sin ?editor=1 no hay ni un elemento
+   con esos nombres, así que la página normal ni se entera.
+
+   Reglas importantes que NO se pueden romper:
+     · .ed-panel[hidden]{display:none} → sin esto, «▶ Probar»
+       deja el panel tapando el juego (bug v3.15).
+     · #ed-lienzo conserva tamaño NATIVO en el canvas (32 px por
+       celda); el zoom se aplica con style.width/height y
+       image-rendering:pixelated (los tests miden getBoundingClientRect).
+     · .ed-sym son los 35 símbolos de la paleta (cada uno con su
+       <canvas> de miniatura).
+   ============================================================ */
+
+.ed-panel {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(14, 16, 26, .97);
+  display: flex; flex-direction: column;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  color: #e8eaf2;
+}
+/* Sin esto el atributo hidden no hace nada: display:flex (de la
+   regla de arriba) gana al display:none por defecto del navegador
+   y el panel seguiría tapando el juego tras «▶ Probar». */
+.ed-panel[hidden] { display: none; }
+
+/* ---------------- barra superior ---------------- */
+.ed-barra {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid #333a58;
+  flex-wrap: wrap; background: #12141f;
+}
+.ed-tit { font-weight: 800; letter-spacing: .5px; color: #9fe6a0; font-size: 13px; }
+.ed-campo { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #aab; }
+.ed-inp, .ed-campo select {
+  font: inherit; font-size: 12.5px; padding: 4px 6px; border-radius: 6px;
+  background: #1b1f33; color: #eef; border: 1px solid #454b6b;
+}
+.ed-inp { max-width: 170px; }
+.ed-sep { width: 1px; height: 20px; background: #333a58; }
+
+.ed-btn {
+  padding: 6px 11px; border-radius: 8px; border: 1px solid #454b6b;
+  background: #232a44; color: #eef; font: 700 12.5px system-ui; cursor: pointer;
+  white-space: nowrap;
+}
+.ed-btn:hover { background: #2d3557; }
+.ed-btn[disabled] { opacity: .45; cursor: default; }
+.ed-ok { background: #1f6a33; border-color: #2f9e4b; }
+.ed-ok:hover { background: #257f3d; }
+.ed-peligro { background: #5b2333; border-color: #a03a52; }
+.ed-peligro:hover { background: #74293f; }
+.ed-btn.on { outline: 2px solid #9fe6a0; outline-offset: -2px; background: #243050; }
+
+.ed-estado {
+  font: 700 12.5px system-ui; padding: 6px 10px; border-radius: 999px;
+  background: #1b1f33; border: 1px solid #454b6b; max-width: 46vw;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ed-bien { color: #9fe6a0; border-color: #2f9e4b; }
+.ed-aviso { color: #ffd23f; border-color: #a3802a; }
+.ed-mal { color: #ff8f9e; border-color: #a03a52; }
+
+/* ---------------- cuerpo de 3 columnas ---------------- */
+.ed-cuerpo { display: flex; flex: 1; min-height: 0; position: relative; }
+
+/* --- izquierda: herramientas + buscador + paleta --- */
+.ed-izq {
+  width: 258px; flex: none; display: flex; flex-direction: column;
+  border-right: 1px solid #333a58; min-height: 0; background: #10121c;
+}
+.ed-busca {
+  margin: 8px 8px 4px; padding: 7px 9px; border-radius: 8px; font: 12.5px system-ui;
+  background: #1b1f33; color: #eef; border: 1px solid #454b6b;
+}
+.ed-herr { display: flex; flex-wrap: wrap; gap: 5px; padding: 4px 8px 8px; }
+.ed-herr button {
+  flex: 1 1 46%; padding: 6px 4px; border-radius: 7px; border: 1px solid #454b6b;
+  background: #1b1f33; color: #dfe3f2; font: 700 11.5px system-ui; cursor: pointer;
+}
+.ed-herr button.on { outline: 2px solid #9fe6a0; outline-offset: -2px; background: #243050; }
+.ed-paleta { overflow-y: auto; padding: 0 8px 12px; flex: 1; min-height: 0; }
+.ed-cab-paleta {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+  color: #7f88ad; margin: 12px 0 6px;
+}
+.ed-cab-paleta:first-child { margin-top: 4px; }
+.ed-sym {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0;
+  padding: 6px 8px; border: 1px solid #454b6b; border-radius: 8px;
+  background: #1b1f33; color: #eef; font: 600 12px system-ui; cursor: pointer; text-align: left;
+}
+.ed-ico {
+  width: 64px; height: 64px; flex: none; image-rendering: pixelated;
+  background: #141621; border: 1px solid #333a58; border-radius: 6px;
+}
+.ed-sym span { flex: 1; font-size: 11.5px; line-height: 1.25; text-shadow: 0 1px 3px rgba(0, 0, 0, .9); }
+.ed-sym b {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; color: #9fe6a0;
+  font: 700 12px "Courier New", monospace; background: rgba(0, 0, 0, .4);
+}
+.ed-sym.on { outline: 2px solid #9fe6a0; outline-offset: -2px; background: #243050; }
+.ed-sym[hidden] { display: none; }
+
+/* --- centro: barra de zoom + lienzo + acciones --- */
+.ed-zona {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  gap: 8px; padding: 10px; overflow-y: auto;
+}
+.ed-zoomb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ed-zoomb .ed-btn { padding: 5px 9px; font-size: 12px; }
+#ed-zoom-txt {
+  min-width: 52px; text-align: center; font: 700 12px "Courier New", monospace;
+  color: #9fe6a0;
+}
+.ed-lienzo-c {
+  overflow: auto; background: #0b0d16; border: 1px solid #333a58;
+  border-radius: 8px; max-height: 56vh;
+}
+.ed-lienzo-c canvas { display: block; image-rendering: pixelated; }
+.ed-acciones { display: flex; gap: 7px; flex-wrap: wrap; }
+#ed-salida {
+  width: 100%; box-sizing: border-box; min-height: 96px; background: #10121c;
+  color: #bfe6c0; border: 1px solid #454b6b; border-radius: 8px; padding: 10px;
+  font: 12px/1.45 "Courier New", monospace; resize: vertical;
+}
+.ed-nota { margin: 0; font-size: 12px; color: #8b93b8; }
+
+/* --- derecha: inspector + capas + estadísticas --- */
+.ed-der {
+  width: 302px; flex: none; border-left: 1px solid #333a58;
+  overflow-y: auto; padding: 10px; background: #10121c; min-height: 0;
+}
+.ed-der h3 {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+  color: #7f88ad; margin: 14px 0 6px; border-bottom: 1px solid #2a3050; padding-bottom: 4px;
+}
+.ed-der h3:first-child { margin-top: 0; }
+.ed-campo2 { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; color: #aab; }
+.ed-campo2 label { flex: 1; color: #8b93b8; }
+.ed-campo2 input, .ed-campo2 select {
+  width: 96px; font: 12px system-ui; padding: 4px 6px; border-radius: 6px;
+  background: #1b1f33; color: #eef; border: 1px solid #454b6b;
+}
+.ed-campo2 .ed-fijo { color: #dfe3f2; font-family: "Courier New", monospace; font-size: 11.5px; }
+.ed-ins-id { font: 700 11.5px "Courier New", monospace; color: #9fe6a0; word-break: break-all; }
+.ed-mini { font-size: 11.5px; color: #8b93b8; margin: 4px 0; line-height: 1.45; }
+.ed-fila-btn { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+/* FASE 2.11.1: lista de niveles del proyecto */
+.ed-niv-lista { max-height: 232px; overflow-y: auto; border: 1px solid #333a58;
+  border-radius: 8px; padding: 3px 4px; background: rgba(16,18,28,.6); }
+.ed-niv-fila { display: flex; align-items: center; gap: 4px; padding: 3px 1px;
+  border-bottom: 1px solid #262c47; }
+.ed-niv-fila:last-child { border-bottom: none; }
+.ed-niv-fila .ed-btn { padding: 3px 7px; font-size: 11px; margin: 0; }
+.ed-niv-num { min-width: 16px; text-align: center; font: 700 11px ui-monospace, monospace;
+  color: #9fe6a0; }
+.ed-niv-nom { flex: 1; min-width: 0; padding: 4px 6px; border-radius: 6px; font: 12px system-ui;
+  background: #10121c; color: #eef; border: 1px solid #454b6b; }
+.ed-niv-nom:disabled { background: transparent; border-color: transparent; color: #cfd4ea;
+  font-weight: 700; cursor: not-allowed; }
+.ed-niv-candado { font-size: 10px; color: #8b93b8; font-style: italic; }
+#ed-niv-cuenta { font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+/* FASE 2.10.2: panel de la capa de oscuridad (deslizadores) */
+#ed-oscuridad {
+  background: #141828; border: 1px solid #2a3050; border-radius: 8px;
+  padding: 6px 8px; margin-bottom: 8px;
+}
+#ed-oscuridad .ed-campo2 { margin: 3px 0; }
+#ed-oscuridad .ed-herr { padding: 2px 0 6px; }
+#ed-oscuridad input[type="range"] {
+  width: 96px; padding: 0; background: transparent; border: 0;
+  accent-color: #7aa2ff; height: 18px;
+}
+#ed-oscuridad input[type="checkbox"] { width: auto; accent-color: #9fe6a0; }
+#ed-oscuridad .ed-fila-btn { margin-top: 6px; }
+
+/* capas */
+.ed-capa {
+  display: flex; align-items: center; gap: 5px; padding: 4px 6px; margin: 3px 0;
+  border: 1px solid #2a3050; border-radius: 7px; background: #171a2a; font-size: 12px;
+}
+.ed-capa .nom { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-capa button {
+  width: 24px; height: 22px; border-radius: 5px; border: 1px solid #454b6b;
+  background: #1b1f33; color: #dfe3f2; font: 700 11px system-ui; cursor: pointer; padding: 0;
+}
+.ed-capa button.on { background: #243050; outline: 1px solid #9fe6a0; }
+.ed-capa.off .nom { color: #626a8d; text-decoration: line-through; }
+.ed-capa.lock { background: #221b2a; }
+.ed-capas-orden { display: flex; gap: 4px; }
+
+/* estadísticas */
+.ed-stats { font-size: 12px; color: #aab; line-height: 1.6; }
+.ed-stats b { color: #dfe3f2; }
+#ed-proy-salida {
+  width: 100%; box-sizing: border-box; min-height: 84px; background: #10121c;
+  color: #cfe6ff; border: 1px solid #454b6b; border-radius: 8px; padding: 8px;
+  font: 11.5px/1.4 "Courier New", monospace; resize: vertical;
+}
+
+/* aviso de borrador sin exportar */
+.ed-borr {
+  border: 1px solid #a3802a; background: #2a2410; color: #ffd23f;
+  border-radius: 8px; padding: 8px; font-size: 12px; margin-bottom: 8px;
+}
+.ed-borr .ed-fila-btn { margin-top: 6px; }
+
+/* ---------------- minimapa ---------------- */
+#ed-minimapa {
+  width: 210px; height: 74px; flex: none; border: 1px solid #454b6b;
+  border-radius: 7px; background: #0b0d16; cursor: pointer; image-rendering: pixelated;
+}
+
+/* ---------------- modal de configuración ---------------- */
+.ed-modal {
+  position: fixed; inset: 0; z-index: 910; background: rgba(4, 6, 14, .72);
+  display: flex; align-items: center; justify-content: center;
+}
+.ed-modal[hidden] { display: none; }
+.ed-caja {
+  width: min(520px, 92vw); max-height: 86vh; overflow-y: auto;
+  background: #171a2a; border: 1px solid #454b6b; border-radius: 12px; padding: 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .6);
+}
+.ed-caja h2 { margin: 0 0 10px; font-size: 15px; color: #9fe6a0; }
+.ed-caja h3 {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+  color: #7f88ad; margin: 14px 0 4px; border-bottom: 1px solid #2a3050; padding-bottom: 4px;
+}
+.ed-caja .ed-campo2 input[type="text"] { width: 200px; }
+.ed-caja .ed-lista { margin: 6px 0; font-size: 12px; color: #aab; }
+.ed-caja .ed-lista div { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.ed-caja .ed-lista span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------- botón volver / accesos ---------------- */
+.ed-volver {
+  position: fixed; left: 14px; bottom: 14px; z-index: 901;
+  padding: 9px 14px; border-radius: 999px; border: 2px solid #9fe6a0;
+  background: #17351f; color: #c9ffcb; font: 800 13px system-ui; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+}
+
+/* solo pantallas estrechas: cajones laterales */
+.ed-solo-mini { display: none; }
+
+/* ============================================================
+   FASE 2.12.2 / 2.12.3 — PANEL DE CATÁLOGO (bloques y enemigos)
+   ------------------------------------------------------------
+   Pestañas, buscador, chips de categoría, lista con miniaturas
+   y ficha con colisión / comportamiento. Solo lectura: no
+   cambia la paleta de 35 símbolos ni el inspector de siempre.
+   ============================================================ */
+#ed-cat { margin: 6px 0 10px; }
+/* FASE 2.15: las 4 pestañas van en 2×2 en el ancho del panel
+   (así no satura la pantalla ni se corta ninguna etiqueta). */
+.ed-cat-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ed-cat-tabs .ed-btn { flex: 1 1 calc(50% - 3px); min-width: 0; }
+.ed-cat-cats { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.ed-chip {
+  padding: 3px 8px; border: 1px solid #454b6b; border-radius: 999px;
+  background: #1b1f33; color: #cfd6ff; font: 600 10.5px system-ui; cursor: pointer;
+}
+.ed-chip.on { background: #2c3a63; border-color: #9fe6a0; color: #eaffea; }
+#ed-cat .ed-busca {
+  width: 100%; box-sizing: border-box; padding: 6px 8px; margin: 4px 0;
+  border: 1px solid #454b6b; border-radius: 8px; background: #141621;
+  color: #eef; font: 12px system-ui;
+}
+.ed-cat-lista {  max-height: 240px; overflow-y: auto; padding: 2px;
+  border: 1px solid #2c3352; border-radius: 8px; background: #141621;
+}
+.ed-cat-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin: 3px 0;
+  padding: 4px 6px; border: 1px solid #3a4064; border-radius: 8px;
+  background: #1b1f33; color: #eef; font: 600 12px system-ui;
+  cursor: pointer; text-align: left;
+}
+.ed-cat-item:hover { background: #232a47; }
+.ed-cat-item.on { outline: 2px solid #9fe6a0; outline-offset: -2px; background: #243050; }
+.ed-cat-item .ed-ico { width: 44px; height: 44px; }
+.ed-cat-item span { display: flex; flex-direction: column; min-width: 0; }
+.ed-cat-item small { color: #9aa3c9; font-weight: 500; font-size: 10.5px; }
+.ed-cat-det {
+  margin-top: 8px; padding: 8px; border: 1px solid #2c3352; border-radius: 8px;
+  background: #171b2e; color: #dfe4ff; font: 12px/1.45 system-ui;
+}
+.ed-cat-det p { margin: 6px 0; }
+/* FASE 2.13: sección PROPIA de los 8 bloques nuevos (misma piel,
+   otro bloque visual: no toca nada de la 2.12) */
+#ed-cat2 { border-top: 1px dashed #3d4a72; margin-top: 10px; padding-top: 4px; }
+#ed-cat2 h4 { margin: 4px 0 2px; font: 700 12.5px system-ui; color: #cfe0ff; }
+#ed-cat2 .ed-cat-lista { max-height: 210px; }
+#ed-cat2 .ed-cat-det { background: #141a2e; border-color: #33406b; }
+/* ---- FASE 2.15: secciones «Jefes» y «Elementos especiales» ---- */
+#ed-catj .ed-cat-lista, #ed-catel .ed-cat-lista { max-height: 205px; }
+#ed-catj .ed-cat-det, #ed-catel .ed-cat-det { background: #141a2e; border-color: #33406b; }
+#ed-catel .ed-cat-lista { max-height: 190px; }
+.ed-cat-grupo {
+  margin: 8px 0 2px; font: 700 11px system-ui; letter-spacing: .04em;
+  color: #9fe6a0; text-transform: uppercase;
+}
+.ed-cat-dueno { display: inline-block; margin: 2px 4px 2px 0; }
+.ed-cat-mini { color: #9aa3c9; font-size: 10.5px; }
+.ed-cat-elem canvas { image-rendering: pixelated; }
+.ed-cat-ficha { display: flex; gap: 10px; align-items: center; }
+.ed-cat-ficha canvas {
+  width: 64px; height: 64px; flex: none; image-rendering: pixelated;
+  background: #141621; border: 1px solid #333a58; border-radius: 6px;
+}
+.ed-simbolo {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 5px;
+  background: #2c3a63; color: #9fe6a0; font: 700 12px monospace;
+}
+#ed-cat .ed-mini { color: #9aa3c9; font-size: 11px; }
+#ed-cate-props .ed-campo2 { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+#ed-cate-props .ed-campo2 label { flex: 1; font-size: 11px; color: #aab2d6; }
+#ed-cate-props .ed-campo2 input {
+  width: 84px; box-sizing: border-box; padding: 4px 6px;
+  border: 1px solid #454b6b; border-radius: 6px; background: #141621;
+  color: #eef; font: 12px monospace;
+}
+
+/* ============================================================
+   ADAPTACIÓN A PANTALLAS PEQUEÑAS (§10: PC y móvil)
+   ------------------------------------------------------------
+   · ≤1100 px: el panel derecho pasa a ser un cajón que se abre
+     con el botón ⚙ (o con el de la barra).
+   · ≤860 px:  la paleta pasa a la izquierda como cajón y la
+     barra superior se apila.
+   En escritorio (1366 px, como las suites) no cambia NADA.
+   ============================================================ */
+@media (max-width: 1100px) {
+  .ed-solo-mini { display: inline-block; }
+  .ed-der {
+    position: absolute; right: 0; top: 0; bottom: 0; z-index: 6;
+    transform: translateX(102%); transition: transform .18s ease;
+    box-shadow: -10px 0 26px rgba(0, 0, 0, .45);
+  }
+  .ed-der.on { transform: none; }
+  .ed-estado { max-width: 34vw; }
+}
+@media (max-width: 860px) {
+  .ed-izq {
+    position: absolute; left: 0; top: 0; bottom: 0; z-index: 6;
+    transform: translateX(-102%); transition: transform .18s ease;
+    box-shadow: 10px 0 26px rgba(0, 0, 0, .45);
+  }
+  .ed-izq.on { transform: none; }
+  .ed-barra { gap: 6px; padding: 6px 8px; }
+  .ed-tit { display: none; }
+  #ed-minimapa { width: 132px; height: 50px; }
+  .ed-lienzo-c { max-height: 46vh; }
+}
