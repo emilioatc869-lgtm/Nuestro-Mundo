@@ -8,13 +8,24 @@
   const CLAVE = "nuestra-historia-v1";
   const EDITOR_BOSQUE = document.documentElement.dataset.enEditorBosque === "1";
 
+  // FASE 2.18 (§2): menú agrupado en dos bloques. «Juegos» reúne todos
+  // los juegos (con la sección principal del mismo nombre) y «Para
+  // nosotros» el resto. Los encabezados NO son botones: el menú sigue
+  // teniendo exactamente 11 accesos. Un id con `menu: false` no lleva
+  // botón (se llega a él desde su tarjeta en la sección «Juegos»).
+  const GRUPOS_MENU = [
+    { titulo: "Juegos",        ids: ["juegos", "mundo", "corazones", "quiz", "tesoro", "citas", "sorpresas"] },
+    { titulo: "Para nosotros", ids: ["tiempo", "recuerdos", "cartas", "libro"] }
+  ];
+
   const SECCIONES = [
+    { id: "juegos",      nombre: "Juegos",              corto: "Juegos",    icono: "estrella" },
     { id: "tiempo",     nombre: "Nuestro tiempo",    corto: "Tiempo",    icono: "reloj" },
     { id: "recuerdos",  nombre: "Nuestros recuerdos", corto: "Recuerdos", icono: "camara" },
     { id: "cartas",     nombre: "Cartas para ti",    corto: "Cartas",    icono: "sobre" },
     { id: "libro",      nombre: "Nuestro libro",     corto: "Libro",     icono: "libroAbierto" },
     { id: "mundo",      nombre: "Nuestro mundo",     corto: "Mundo",     icono: "mando" },
-    { id: "bosque",     nombre: "Nuestro Bosque",    corto: "Bosque",    icono: "hoja" },
+    { id: "bosque",     nombre: "Juntos de Aventura", corto: "Bosque",   icono: "hoja", menu: false },
     { id: "corazones",  nombre: "Atrapar corazones", corto: "Corazones", icono: "corazon" },
     { id: "quiz",       nombre: "¿Cuánto me conoces?", corto: "Quiz",    icono: "pregunta" },
     { id: "tesoro",     nombre: "Búsqueda del tesoro", corto: "Tesoro",  icono: "cofre" },
@@ -119,6 +130,68 @@
       try { if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id); } catch (e) { /* file:// sin historial */ }
     },
 
+    // FASE 2.18 (§2): tarjetas de la sección «Juegos». Cada tarjeta
+    // muestra el nombre, el MISMO icono pixel del menú y un botón de
+    // acceso directo. Se pinta aquí para no duplicar imágenes ni
+    // archivos nuevos (todo sale de PIXEL.icono).
+    pintarJuegos() {
+      const cont = APP.$("#juegos-rejilla");
+      if (!cont) return;
+      cont.textContent = "";
+      [
+        { id: "bosque",    desc: "Aventura cooperativa en pareja: el bosque se salva caminando juntos." },
+        { id: "mundo",     desc: "Cruza el reino hasta el castillo: plataformas, monedas y enemigos." },
+        { id: "corazones", desc: "Atrapa los corazones que vuelan antes de que se esfumen." },
+        { id: "quiz",      desc: "Pon a prueba cuánto nos conocemos con preguntas para dos." },
+        { id: "tesoro",    desc: "Sigue las pistas y encuentra el tesoro escondido." },
+        { id: "citas",     desc: "Nuestras citas contadas en pixel art." },
+        { id: "sorpresas", desc: "Los premios que se desbloquean jugando y cumpliendo retos." }
+      ].forEach((j) => {
+        const s = SECCIONES.find((x) => x.id === j.id);
+        if (!s) return;
+        const ir = () => APP.ir(j.id);
+        cont.appendChild(APP.el("div", { clase: "tarjeta juego-tarjeta", "data-id": j.id }, [
+          APP.el("div", { clase: "juego-ico" }, [APP.icono(s.icono)]),
+          APP.el("div", { clase: "juego-txt" }, [
+            APP.el("h3", { texto: s.nombre }),
+            APP.el("p", { texto: j.desc })
+          ]),
+          APP.el("button", { type: "button", clase: "boton juegos-jugar", texto: "Jugar", onclick: ir })
+        ]));
+      });
+    },
+
+    // FASE 2.18 (§4): los diez mundos. Solo LEE CONFIG.mundos y los
+    // niveles oficiales existentes (no crea niveles, no toca biomas
+    // y no dibuja nada nuevo): cada ficha resuelve sus niveles por
+    // referencia y muestra el bioma existente que la representa.
+    pintarMundos() {
+      const cont = APP.$("#mundos-rejilla");
+      if (!cont || !window.CONFIG) return;
+      const mundos = Array.isArray(CONFIG.mundos) ? CONFIG.mundos : [];
+      cont.textContent = "";
+      const nomBosque = {}, nomMundo = {};
+      ((CONFIG.bosque && CONFIG.bosque.niveles) || []).forEach((n) => { nomBosque[n.n] = n.nombre; });
+      (window.NIVELES || []).forEach((n) => { nomMundo[n.id] = n.nombre; });
+      const biomaNombre = (id) => (window.BOSQUE_BIOMAS && BOSQUE_BIOMAS.NOMBRES && BOSQUE_BIOMAS.NOMBRES[id]) || id;
+      mundos.forEach((m) => {
+        const niveles = (m.niveles || [])
+          .map((r) => (r.juego === "bosque" ? nomBosque[r.n] : nomMundo[r.id]))
+          .filter((x) => !!x);
+        const hijos = [
+          APP.el("h4", { texto: m.nombre }),
+          APP.el("span", { clase: "mundo-bioma", texto: biomaNombre(m.bioma) }),
+          APP.el("p", { texto: m.desc || "" })
+        ];
+        if (niveles.length) {
+          hijos.push(APP.el("ul", { clase: "mundo-niveles" }, niveles.map((t) => APP.el("li", { texto: t }))));
+        } else {
+          hijos.push(APP.el("p", { clase: "mundo-vacio", texto: "Aún sin niveles" }));
+        }
+        cont.appendChild(APP.el("div", { clase: "tarjeta mundo-tarjeta", "data-mundo": m.id }, hijos));
+      });
+    },
+
     iniciar() {
       cargar();
       document.title = CFG.titulo || "Entre Nosotros";
@@ -137,11 +210,38 @@
       ["corazon", "estrella", "corazon"].forEach((n) => adorno.appendChild(APP.icono(n)));
 
       const menu = APP.$("#menu");
-      SECCIONES.forEach((s) => {
-        const b = APP.el("button", { type: "button", "data-id": s.id, "aria-label": s.nombre, onclick: () => APP.ir(s.id) },
-          [APP.icono(s.icono), APP.el("span", { texto: s.corto })]);
-        menu.appendChild(b);
+      const botonSeccion = (s) => APP.el("button", { type: "button", "data-id": s.id, "aria-label": s.nombre, onclick: () => APP.ir(s.id) },
+        [APP.icono(s.icono), APP.el("span", { texto: s.corto })]);
+      // FASE 2.18 (§2): menú agrupado. Los <h2> son solo rótulos (no
+      // botones), así que el menú mantiene exactamente 11 accesos.
+      const yaEnMenu = new Set();
+      GRUPOS_MENU.forEach((g) => {
+        menu.appendChild(APP.el("h2", { clase: "menu-tit", texto: g.titulo }));
+        g.ids.forEach((id) => {
+          const s = SECCIONES.find((x) => x.id === id);
+          if (!s || s.menu === false) return;
+          yaEnMenu.add(id);
+          menu.appendChild(botonSeccion(s));
+        });
       });
+      SECCIONES.forEach((s) => {
+        if (yaEnMenu.has(s.id) || s.menu === false) return;
+        menu.appendChild(botonSeccion(s));
+      });
+      APP.pintarJuegos();
+      APP.pintarMundos();
+      // FASE 2.18 (§2): la medida real del menú fijo (celular) se deja en
+      // --menu-alto para que el reproductor flotante se apoye justo
+      // encima y no lo tape (css/estilo.css la lee en max-width:759px).
+      const medirMenu = () => {
+        const m = APP.$("#menu");
+        if (!m) return;
+        const h = Math.round(m.getBoundingClientRect().height);
+        if (h > 0) document.documentElement.style.setProperty("--menu-alto", h + "px");
+      };
+      medirMenu();
+      window.addEventListener("resize", medirMenu);
+      if (window.ResizeObserver) new window.ResizeObserver(medirMenu).observe(APP.$("#menu"));
 
       const pie = APP.$("#pie");
       const P = CFG.personas || {};

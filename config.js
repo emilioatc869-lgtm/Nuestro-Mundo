@@ -484,8 +484,48 @@ window.CONFIG = {
      TAB, habilidades y cooperación. Etapa 4: enemigos, combate,
      vida, daño y muerte (los cinco niveles llegan en la 6).
      ============================================================ */
+  /* ============================================================
+     MUNDOS (FASE 2.18 §4) — diez mundos que organizan los niveles
+     ------------------------------------------------------------
+     · Cada mundo REUTILIZA un bioma que YA existe en
+       js/bosque-biomas.js (de sus ocho: aurora, niebla, volcan,
+       otono, pradera, cristal, marea, abismo). No se crea ni se
+       cambia ningún bioma ni ningún recurso gráfico: la fase de
+       imágenes llegará más adelante.
+     · `niveles` solo REFERENCIA los niveles oficiales existentes
+       (juego "bosque" = n del pliego; juego "mundo" = id de
+       NIVELES). No se inventan, duplican ni modifican niveles.
+     · Los mundos sin niveles quedan declarados con su bioma para
+       cuando lleguen (ampliación compatible: datos al lado).
+     ============================================================ */
+  mundos: [
+    { id: "bosque",     nombre: "Bosque",              bioma: "pradera",
+      desc: "El bosque de siempre: senderos entre árboles, monedas y luciérnagas.",
+      niveles: [ { juego: "bosque", n: 1 }, { juego: "bosque", n: 2 }, { juego: "bosque", n: 3 },
+                 { juego: "bosque", n: 4 }, { juego: "bosque", n: 5 }, { juego: "bosque", n: 6 } ] },
+    { id: "castillo",   nombre: "Castillo y reino",    bioma: "cristal",
+      desc: "La travesía del reino hasta el castillo: de día, al atardecer y de noche.",
+      niveles: [ { juego: "mundo", id: 1 }, { juego: "mundo", id: 2 }, { juego: "mundo", id: 3 } ] },
+    { id: "hielo",      nombre: "Hielo y nieve",       bioma: "niebla",
+      desc: "Frío, nieve y bruma blanca cruzando el sendero.", niveles: [] },
+    { id: "volcan",     nombre: "Volcán",              bioma: "volcan",
+      desc: "Velo caliente con brasas que suben y titilan.", niveles: [] },
+    { id: "desierto",   nombre: "Desierto",            bioma: "otono",
+      desc: "Luz dorada y arena caliente bajo el cielo.", niveles: [] },
+    { id: "submarino",  nombre: "Submarino",           bioma: "marea",
+      desc: "Ondas azules que avanzan y burbujas subiendo.", niveles: [] },
+    { id: "jungla",     nombre: "Jungla tropical",     bioma: "pradera",
+      desc: "Verde denso y vida escondida entre las hojas.", niveles: [] },
+    { id: "islas",      nombre: "Islas flotantes",     bioma: "aurora",
+      desc: "Islas en el cielo con bandas de luz polar.", niveles: [] },
+    { id: "ruinas",     nombre: "Ruinas antiguas",     bioma: "abismo",
+      desc: "Piedra vieja y penumbra con motas de polvo a la deriva.", niveles: [] },
+    { id: "mecanico",   nombre: "Mundo mecánico",      bioma: "cristal",
+      desc: "Engranajes, metal y destellos fríos.", niveles: [] }
+  ],
+
   bosque: {
-    titulo: "Nuestro Bosque",
+    titulo: "Juntos de Aventura",
     subtitulo: "Una aventura en pareja",
     // Los 6 niveles del pliego (§16): 1 a 5 jugables (Etapa 6) y el
     // jefe "El Guardián del Corazón" (Etapa 7, §17). El mapa del jefe

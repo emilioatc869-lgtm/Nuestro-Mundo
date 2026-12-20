@@ -10,7 +10,7 @@
   var REDIRECTS_KEY = "entre-nosotros-spotify-redirect-uris-v1";
   var REDIRECT_SESSION_KEY = "entre-nosotros-spotify-redirect-session-v1";
   var REDIRECT_LOCAL_FALLBACK = "http://127.0.0.1:4173/";
-  var SCOPES = ["streaming", "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "playlist-read-private", "playlist-read-collaborative"];
+  var SCOPES = ["streaming", "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "playlist-read-private", "playlist-read-collaborative", "user-read-private"];
   var dialogo = document.getElementById("spotify-dialog");
   var estado = document.getElementById("spotify-estado");
   var clientInput = document.getElementById("spotify-client-id");
@@ -77,15 +77,31 @@
     return redirectProductionInput.value.trim() || (window.location.protocol === "https:" ? uriActual() : "");
   }
 
+  function normalizarRuta(pathname) {
+    if (!pathname) return "/";
+    var clean = pathname.replace(/\/index\.html$/i, "").replace(/\/+$/, "");
+    return clean || "/";
+  }
+
   function validarRedirect(uri, local) {
     if (!uri) return false;
     try {
       var parsed = new URL(uri);
       if (parsed.search || parsed.hash || parsed.username || parsed.password) return false;
+      var locPath = normalizarRuta(window.location.pathname);
+      var uriPath = normalizarRuta(parsed.pathname);
       if (local) {
-        return parsed.protocol === "http:" && esLoopbackIp(parsed.hostname) && parsed.origin === window.location.origin && parsed.pathname === window.location.pathname;
+        var locPort = window.location.port || (window.location.protocol === "http:" ? "80" : "443");
+        var uriPort = parsed.port || (parsed.protocol === "http:" ? "80" : "443");
+        return parsed.protocol === "http:" &&
+               esLoopbackIp(parsed.hostname) &&
+               uriPort === locPort &&
+               uriPath === locPath;
       }
-      return parsed.protocol === "https:" && !esLoopback(parsed.hostname) && parsed.origin === window.location.origin && parsed.pathname === window.location.pathname;
+      return parsed.protocol === "https:" &&
+             !esLoopbackIp(parsed.hostname) &&
+             parsed.origin === window.location.origin &&
+             uriPath === locPath;
     } catch (e) { return false; }
   }
 
@@ -214,6 +230,7 @@
         setStatus("Cuenta vinculada. Preparando el reproductor…", false);
         startSdk();
         loadPlaylists();
+        loadUserProfile();
       })
       .catch(function (error) { setStatus("No se pudo completar la conexión: " + error.message, true); });
     return true;
@@ -242,22 +259,71 @@
     return Promise.resolve(session.access_token);
   }
 
-  function api(path, options, canRetry) {
+  function api(path, options, canRetry, retryCount) {
     options = options || {};
+    retryCount = retryCount || 0;
     return token().then(function (accessToken) {
       var headers = Object.assign({}, options.headers || {}, { Authorization: "Bearer " + accessToken });
       if (options.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
       return fetch(/^https:\/\//.test(path) ? path : "https://api.spotify.com/v1" + path, Object.assign({}, options, { headers: headers }));
     }).then(function (response) {
-      if (response.status === 401 && canRetry !== false) return refreshToken().then(function () { return api(path, options, false); });
+      if (response.status === 401 && canRetry !== false) return refreshToken().then(function () { return api(path, options, false, retryCount); });
       if (response.status === 204) return null;
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (!response.ok) {
-          var detail = data && data.error && (data.error.message || data.error) || "Solicitud rechazada (HTTP " + response.status + ").";
+          var detail = "";
+          if (response.status === 429) {
+            var reason = data && data.error && data.error.reason;
+            if (reason === "QUOTA_EXCEEDED") {
+              throw new Error("Límite de cuota excedido (QUOTA_EXCEEDED). Peticiones detenidas.");
+            }
+            var retryHeader = response.headers && response.headers.get ? response.headers.get("Retry-After") : null;
+            var retrySecs = retryHeader ? parseInt(retryHeader, 10) : 1;
+            if (retryCount < 2 && !isNaN(retrySecs) && retrySecs > 0) {
+              return new Promise(function (resolve) {
+                setTimeout(function () {
+                  resolve(api(path, options, canRetry, retryCount + 1));
+                }, Math.min(retrySecs, 10) * 1000);
+              });
+            }
+            detail = "Demasiadas solicitudes (HTTP 429). Espera un momento antes de reintentar.";
+          } else if (response.status === 403) {
+            detail = "Acceso denegado (HTTP 403). Comprueba: 1) Usuario en lista User Management. 2) Propietario con Premium. 3) Scopes otorgados. 4) Premium para reproducir.";
+          } else if (response.status === 400) {
+            detail = "Solicitud incorrecta (HTTP 400). Comprueba los datos introducidos.";
+          } else if (response.status === 404) {
+            detail = "Recurso no encontrado (HTTP 404).";
+          } else if (response.status >= 500) {
+            detail = "Servidor de Spotify no disponible (HTTP " + response.status + "). Reintenta más tarde.";
+          } else {
+            detail = data && data.error && (data.error.message || data.error) || "Solicitud rechazada (HTTP " + response.status + ").";
+          }
           throw new Error(String(detail));
         }
         return data;
       });
+    });
+  }
+
+  function loadUserProfile() {
+    var userInfoBox = document.getElementById("spotify-usuario-info");
+    var userName = document.getElementById("spotify-usuario-nombre");
+    var userAvatar = document.getElementById("spotify-avatar");
+    if (!userInfoBox || !userName) return;
+    api("/me").then(function (user) {
+      if (!user) return;
+      var name = user.display_name || user.id || "Usuario de Spotify";
+      userName.textContent = "Conectado como: " + name;
+      var images = user.images || [];
+      if (images.length && userAvatar) {
+        userAvatar.src = images[0].url;
+        userAvatar.hidden = false;
+      } else if (userAvatar) {
+        userAvatar.hidden = true;
+      }
+      userInfoBox.hidden = false;
+    }).catch(function () {
+      if (userInfoBox) userInfoBox.hidden = true;
     });
   }
 
@@ -496,6 +562,12 @@
     sdkLoading = false;
     storage("sessionStorage", TOKEN_KEY, null);
     limpiarOAuthTemporal();
+    var userInfoBox = document.getElementById("spotify-usuario-info");
+    var userName = document.getElementById("spotify-usuario-nombre");
+    var userAvatar = document.getElementById("spotify-avatar");
+    if (userInfoBox) userInfoBox.hidden = true;
+    if (userName) userName.textContent = "";
+    if (userAvatar) { userAvatar.src = ""; userAvatar.hidden = true; }
     paintTrack(null);
     paintConnection();
     if (showMessage) setStatus("Cuenta desvinculada de esta aplicación. Para retirar el acceso OAuth, revócalo también desde la configuración de tu cuenta Spotify.", false);
@@ -515,6 +587,10 @@
   });
   document.getElementById("spotify-cerrar").addEventListener("click", closeDialog);
   dialogo.addEventListener("click", function (event) { if (event.target === dialogo) closeDialog(); });
+  clientInput.addEventListener("input", function () {
+    clientId = clientInput.value.trim();
+    paintConnection();
+  });
   document.getElementById("spotify-guardar-id").addEventListener("click", saveClientId);
   linkButton.addEventListener("click", openLogin);
   unlinkButton.addEventListener("click", function () { unlink(true); });
@@ -557,5 +633,5 @@
   volume = window.MUSICA && typeof window.MUSICA.volumen === "function" ? window.MUSICA.volumen() : volume;
   paintConnection();
   var hasCallback = callbackError();
-  if (!hasCallback && session) { startSdk(); loadPlaylists(); }
+  if (!hasCallback && session) { startSdk(); loadPlaylists(); loadUserProfile(); }
 })();

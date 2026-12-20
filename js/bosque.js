@@ -164,6 +164,10 @@
   function nivelMax() { return Math.max(1, Number(APP.dato("bosque-nivel-max", 1)) || 1); }
   function desbloquear(n) { if (n > nivelMax()) APP.ponerDato("bosque-nivel-max", n); }
 
+  // FASE 2.18 (§4): mundo oficial al que pertenece un nivel del bosque
+  // (solo LEE CONFIG.mundos: ni los niveles ni los biomas se tocan).
+  const mundoDeBosque = (n) => ((window.CONFIG && CONFIG.mundos) || []).find((m) =>
+    (m.niveles || []).some((r) => r.juego === "bosque" && r.n === n)) || null;
   function pintarNiveles() {
     const cajaN = $("#bp-niveles"), nota = $("#bp-nota-jugar");
     if (!cajaN || !nota) return;
@@ -178,6 +182,10 @@
         APP.el("span", { clase: "num", texto: n.jefe ? "★" : String(n.n) }),
         APP.el("span", { clase: "nom", texto: n.nombre })
       ];
+      // FASE 2.18 (§4): la etiqueta de su mundo (solo niveles oficiales
+      // clasificados en CONFIG.mundos; los propios no llevan).
+      const mundoOficial = mundoDeBosque(n.n);
+      if (mundoOficial) hijos.push(APP.el("span", { clase: "mundo-badge", texto: mundoOficial.nombre }));
       if (jugable && typeof rec[n.n] === "number" && rec[n.n] > 0) {
         hijos.push(APP.el("span", { clase: "rec", texto: "🏆 " + rec[n.n].toLocaleString("es-ES") }));
       }

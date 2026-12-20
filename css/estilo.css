@@ -138,12 +138,13 @@ a { color: var(--rosa); }
 .menu button[aria-current="page"] { background: #f1e7f7; border-color: rgba(255,255,255,.62); color: #3a2549; box-shadow: inset 0 0 0 1px rgba(255,255,255,.32); }
 .menu button:hover { background: var(--en-superficie-hover); border-color: rgba(216,188,239,.24); }
 .menu button[aria-current="page"]:hover { background: #f1e7f7; }
-/* 12 secciones: en celular la última fila queda con 2 casillas y las centramos
-   (reglas que solo cuadran cuando el total es exactamente 12) */
+/* FASE 2.18: el menú va AGRUPADO (2 rótulos + 11 botones). En celular
+   la fila de 2 de «Juegos» se centra y la última fila deja libre la
+   primera columna: ahí, abajo a la izquierda, sigue el botón ✎ de los
+   editores (no debe quedar tapando ningún acceso). */
 @media (max-width: 759px) {
-  .menu > button:last-child:nth-child(5n+1) { grid-column: 3; }       /* si algún día vuelve a ser 1 (mod 5) */
-  .menu > button:nth-child(11):nth-last-child(2) { grid-column: 2; }
-  .menu > button:nth-child(12):nth-last-child(1) { grid-column: 3; }
+  .menu > button:nth-child(7) { grid-column: 2; }
+  .menu > button:nth-child(10) { grid-column: 2; }
 }
 
 @media (min-width: 760px) {
@@ -157,6 +158,10 @@ a { color: var(--rosa); }
   }
   .menu button { flex-direction: row; justify-content: center; gap: 8px; font-size: 0.82rem; padding: 8px 6px; min-height: 40px; }
   .menu img { width: 22px; height: 22px; }
+  /* FASE 2.18: con 6 columnas, la fila suelta de «Juegos» y la de
+     «Para nosotros» (4 de 6) quedan centradas */
+  .menu > button:nth-child(8) { grid-column: 3; }
+  .menu > button:nth-child(10) { grid-column: 2; }
 }
 
 /* ---------- Estructura de las secciones ---------- */
@@ -167,6 +172,49 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px clamp(16px, 3vw, 28px) 3
 .tarjeta h3 { margin: 0 0 6px; color: var(--violeta); }
 .oscura { background: var(--ciruela-2); color: var(--blanco); border-color: var(--violeta); }
 .oscura h3 { color: var(--lavanda); }
+
+/* ---------- FASE 2.18 (§2): sección «Juegos» y menú agrupado ---------- */
+.juegos-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.juego-tarjeta { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 16px 14px; }
+.juego-ico { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 18px; background: rgba(255, 255, 255, .55); border: 2px solid var(--lila); }
+.juego-ico img { width: 44px; height: 44px; image-rendering: pixelated; }
+.juego-txt { flex: 1 1 auto; }
+.juego-txt h3 { margin: 0 0 4px; }
+.juego-txt p { margin: 0; font-size: .86rem; line-height: 1.35; }
+.juegos-jugar { margin-top: auto; }
+/* Los rótulos de grupo del menú: NO son botones (el menú sigue con 11) */
+.menu > .menu-tit {
+  grid-column: 1 / -1;
+  margin: 4px 4px 0;
+  font-family: var(--sans);
+  font-size: .6rem; font-weight: 800; line-height: 1.2;
+  letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(241, 231, 247, .62);
+}
+
+/* ---------- FASE 2.18 (§4): los diez mundos (solo datos + fichas) ---------- */
+.juegos-sub { margin: 26px 0 4px; }
+.mundos-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+.mundo-tarjeta { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-align: left; }
+.mundo-tarjeta h4 { margin: 0; color: var(--violeta); font-size: 1.02rem; }
+.mundo-tarjeta p { margin: 0; font-size: .84rem; line-height: 1.38; }
+.mundo-vacio { font-style: italic; opacity: .72; }
+.mundo-niveles { margin: 2px 0 0; padding-left: 18px; font-size: .8rem; line-height: 1.4; }
+.mundo-niveles li { margin: 1px 0; }
+.mundo-bioma, .mundo-badge {
+  align-self: flex-start; display: inline-block;
+  font-size: .64rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: rgba(124, 92, 166, .16); border: 1px solid rgba(124, 92, 166, .4);
+  color: var(--violeta);
+}
+.nivel-card .mundo-badge { margin-top: 4px; }
+/* La fila de niveles del bosque es oscura: pastilla clara para que se lea */
+.bp-nivel .mundo-badge {
+  font-size: .56rem; letter-spacing: .06em; padding: 1px 7px;
+  background: rgba(201, 167, 255, .16); border-color: rgba(201, 167, 255, .45);
+  color: var(--lavanda);
+}
 
 .boton { background: var(--violeta); color: var(--blanco); border: 2px solid var(--violeta); border-radius: 12px; padding: 10px 18px; font-weight: 700; min-height: 44px; transition: transform .12s, background-color .12s; }
 .boton:hover { background: #7b4aa5; transform: translateY(-1px); }
@@ -340,12 +388,35 @@ kbd { background: var(--blanco); color: var(--ciruela); border-bottom: 3px solid
 .capa .retratos .corazon { height: 36px; width: auto; align-self: center; }
 .capa p { margin: 4px 0; }
 .capa .mensaje-final { font-family: var(--serif); font-style: italic; font-size: 1.05rem; color: var(--violeta); }
-.tactil { display: none; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 6px 0; touch-action: none; user-select: none; -webkit-user-select: none; }
-.tactil .bloque { display: flex; gap: 10px; }
-.tactil button { width: 64px; height: 64px; border-radius: 50%; background: var(--lila); color: var(--ciruela); border: 3px solid var(--violeta); font-weight: 700; font-size: 1.3rem; padding: 0; touch-action: none; }
+/* ============================================================
+   FASE 2.18 (§5 + §7) — CONTROLES TÁCTILES
+   Se muestran con `body.tactil-on` (js/tactil.js): detección
+   automática en pantallas táctiles o botón «Modo celular» a mano.
+   Semitransparentes y discretos, como los de un emulador, y con
+   etiquetas que dicen lo que cada uno hace.
+   ============================================================ */
+.tactil { display: none; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 6px calc(4px + env(safe-area-inset-bottom, 0px)); touch-action: none; user-select: none; -webkit-user-select: none; }
+body.tactil-on .tactil { display: flex; }
+/* En pantalla normal (PC y celular en vertical) los controles van en el
+   flujo del panel, así que suben y bajan con él. Se alinean ARRIBA para
+   que, en cuanto el jugador los ve por encima del menú fijo, los botones
+   de acción queden también por encima del reproductor flotante (que va
+   pegado justo encima del menú): con el bloque centrado habría una
+   franja de desplazamiento en la que el reproductor los tapa. */
+body.tactil-on .tactil { align-items: flex-start; }
+.tactil .bloque { display: flex; gap: 10px; align-items: center; }
+.tactil button { width: 64px; height: 64px; border-radius: 50%; background: var(--lila); color: var(--ciruela); border: 3px solid var(--violeta); font-weight: 700; font-size: 1.25rem; padding: 0; touch-action: none; opacity: .72; transition: background .12s ease, opacity .12s ease, transform .12s ease; }
+.tactil button:hover, .tactil button:focus-visible { opacity: .95; }
 .tactil button.grande { width: 74px; height: 74px; background: var(--rosa); }
-.tactil button.activo { background: var(--blanco); }
-@media (pointer: coarse), (max-width: 760px) { .tactil { display: flex; } }
+.tactil button.activo { background: var(--blanco); opacity: .96; transform: scale(.96); }
+/* Cruceta a la izquierda: cuatro brazos en cruz. Las esquinas (que no
+   son ningún botón) son las diagonales de un solo dedo. */
+.tactil-cruz { --cruz: 46px; display: grid; grid-template-columns: repeat(3, var(--cruz)); grid-template-rows: repeat(3, var(--cruz)); gap: 3px; }
+.tactil-cruz button { width: var(--cruz); height: var(--cruz); border-radius: 14px; font-size: 1.05rem; }
+.cruz-arriba { grid-column: 2; grid-row: 1; }
+.cruz-abajo { grid-column: 2; grid-row: 3; }
+.cruz-izq { grid-column: 1; grid-row: 2; }
+.cruz-der { grid-column: 3; grid-row: 2; }
 .aviso-girar { display: none; text-align: center; font-size: .8rem; color: var(--lila); margin: 0 0 6px; }
 @media (orientation: portrait) and (pointer: coarse) { .aviso-girar { display: block; } }
 /* Celular acostado: el juego ocupa la pantalla y los botones flotan encima */
@@ -355,10 +426,57 @@ kbd { background: var(--blanco); color: var(--ciruela); border-bottom: 3px solid
   .menu button { padding: 4px; }
   .juego { max-width: calc((100vh - 150px) * 1.92); }
   .tactil { position: fixed; left: 10px; right: 10px; bottom: 8px; padding: 0; pointer-events: none; z-index: 20; }
-  .tactil button { pointer-events: auto; opacity: .8; width: 56px; height: 56px; }
-  .tactil button.grande { width: 66px; height: 66px; }
+  /* SOLO los de acción: la cruceta se rige por `--cruz` (3×3) y si se
+     le impone un ancho fijo los brazos se solapan entre sí. */
+  .tactil .bloque button { pointer-events: auto; opacity: .78; width: 56px; height: 56px; }
+  .tactil .bloque button.grande { width: 66px; height: 66px; }
   .hud { font-size: .8rem; padding: 3px 10px; }
 }
+/* FASE 2.18 (§5): «Modo celular» a mano también en PC. En ventanas bajas
+   los controles flotan igual que en un celular, y se apartan del botón ✎
+   (abajo a la izquierda) y del reproductor flotante (abajo a la derecha)
+   para que NO tape ninguno de los dos. */
+@media (orientation: landscape) and (max-height: 520px) {
+  body.tactil-on .tactil { position: fixed; left: 10px; right: 10px; bottom: 8px; padding: 0 0 0 46px; align-items: center; pointer-events: none; z-index: 20; }
+  /* SOLO los de acción: la cruceta se rige por --cruz para no salirse
+     de su rejilla de 3×3 (si no, los brazos se solapan entre sí). */
+  body.tactil-on .tactil .bloque button { pointer-events: auto; opacity: .78; width: 56px; height: 56px; }
+  body.tactil-on .tactil .bloque button.grande { width: 66px; height: 66px; }
+  body.tactil-on .tactil-cruz { --cruz: 42px; }
+  body.tactil-on #btn-editores { opacity: .28; }
+  /* Los cinco botones del juego (pausa, sonido, salir, «Modo celular»
+     y «Pantalla completa») en dos filas cortas y estrechas: en una
+     ventana baja no caben a tamaño normal y la segunda fila pisaría
+     al reproductor flotante y a los botones de acción de la cruceta. */
+  #juego .fila-botones { gap: 6px; margin: 8px 0; }
+  #juego .fila-botones .boton { padding: 5px 9px; min-height: 36px; font-size: .78rem; }
+}
+
+/* ============================================================
+   FASE 2.18 (§6) — PANTALLA COMPLETA Y «VISTA AMPLIADA»
+   El lienzo conserva siempre su proporción 800×416: se ajusta
+   al alto disponible y nunca se deforma.
+   ============================================================ */
+#juego:fullscreen, #corazones-juego:fullscreen, #citas-juego:fullscreen,
+#quiz:fullscreen, #tesoro:fullscreen,
+#juego:-webkit-full-screen, #corazones-juego:-webkit-full-screen,
+#citas-juego:-webkit-full-screen, #quiz:-webkit-full-screen, #tesoro:-webkit-full-screen {
+  display: flex !important; flex-direction: column; justify-content: center; align-items: stretch;
+  overflow: auto; box-sizing: border-box; width: 100%; height: 100%; max-width: none; margin: 0;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--ciruela);
+}
+#juego:fullscreen .lienzo-wrap, #corazones-juego:fullscreen .lienzo-wrap, #citas-juego:fullscreen .lienzo-wrap,
+#juego:-webkit-full-screen .lienzo-wrap, #corazones-juego:-webkit-full-screen .lienzo-wrap, #citas-juego:-webkit-full-screen .lienzo-wrap {
+  width: min(100%, calc(max(100vh - 250px, 170px) * 1.9230769));
+  margin: auto;
+}
+#quiz:fullscreen > *, #tesoro:fullscreen > *,
+#quiz:-webkit-full-screen > *, #tesoro:-webkit-full-screen > * { width: min(100%, 760px); margin-left: auto; margin-right: auto; }
+/* Vista ampliada (alternativa cuando no hay Fullscreen API) */
+body.pc-ampliado .cabecera, body.pc-ampliado #menu, body.pc-ampliado #pie { display: none !important; }
+body.pc-ampliado #principal { margin: 0; padding: 4px 10px; max-width: none; }
+body.pc-ampliado .seccion { max-width: none; }
 
 /* ---------- 6. Sorpresas ---------- */
 .sorpresas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; max-width: 900px; margin: 0 auto; }
@@ -668,8 +786,16 @@ kbd { background: var(--blanco); color: var(--ciruela); border-bottom: 3px solid
 @media (max-width: 520px) {
   main { padding-left: 14px; padding-right: 14px; }
   .seccion:not(#bosque) .tarjeta { padding: 16px; border-radius: 18px; }
-  #reproductor { right: 8px; bottom: calc(180px + env(safe-area-inset-bottom)); gap: 6px; padding: 3px 8px 3px 4px; }
+  #reproductor { right: 8px; bottom: calc(var(--menu-alto, 228px) + 8px); gap: 6px; padding: 3px 8px 3px 4px; }
   #musica-btn { width: 34px; height: 34px; }
+}
+
+/* FASE 2.18 (§2): el menú fijo de celular va agrupado y mide lo que
+   mida (js/app.js deja su medida en --menu-alto); el reproductor
+   flotante se apoya justo ENCIMA para no solaparse con él. Antes
+   valía 180px, que era exactamente la altura del menú de 11 botones. */
+@media (max-width: 759px) {
+  #reproductor { bottom: calc(var(--menu-alto, 228px) + 8px); }
 }
 
 /* ============================================================
@@ -812,7 +938,7 @@ html[data-en-tema="pixel"]:not([data-en-seccion="bosque"]):not([data-en-editor-b
 }
 @media (max-width: 520px) {
   html:not([data-en-seccion="bosque"]):not([data-en-editor-bosque="1"]) #reproductor {
-    bottom: calc(186px + env(safe-area-inset-bottom));
+    bottom: calc(var(--menu-alto, 228px) + 8px);
   }
 }
 
@@ -942,6 +1068,12 @@ html[data-en-tema="pastel"]:not([data-en-seccion="bosque"]):not([data-en-editor-
 .spotify-item strong { font-size: .84rem; }
 .spotify-item span { margin-top: 2px; font-size: .75rem; opacity: .82; }
 .spotify-item a { color: var(--en-violeta); font-size: .75rem; font-weight: 700; }
+.spotify-usuario-info { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--en-borde-suave); border-radius: var(--en-radio-control); background: var(--en-papel-claro); }
+.spotify-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.spotify-usuario-nombre { font-size: .88rem; font-weight: 700; color: var(--en-tinta); }
+.spotify-footer { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--en-borde-suave); }
+.spotify-branding { display: flex; align-items: center; gap: 8px; font-size: .78rem; font-weight: 600; color: var(--en-tinta-suave); opacity: .85; }
+.spotify-privacidad { margin-top: 6px; font-size: .74rem; opacity: .75; }
 .spotify-reproductor { margin-bottom: 0; }
 .spotify-track { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 64px; }
 .spotify-track img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }

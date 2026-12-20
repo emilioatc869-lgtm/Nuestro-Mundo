@@ -535,7 +535,7 @@
       { r: "personas.ella.nombre", n: "Nombre de Ella" },
       { r: "personas.ella.apodo", n: "Apodo de Ella" }
     ] },
-    { t: "Nuestro Bosque", campos: [
+    { t: "Juntos de Aventura", campos: [
       { r: "bosque.textos.empezar", n: "Texto del botón de empezar" },
       { r: "bosque.textos.proximamente", n: "Nota de la lista (faltan niveles)", area: true },
       { r: "bosque.textos.jefeLibre", n: "Nota de la lista (jefe abierto)", area: true },

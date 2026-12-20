@@ -53,6 +53,13 @@
           Reducir animaciones y transiciones
         </label>
         <p class="en-ajustes-ayuda">La preferencia de movimiento del sistema también se respeta.</p>
+        <!-- FASE 2.18 (§5): el «Modo celular» se puede encender y apagar a mano
+             desde cualquier dispositivo; sin él, se detecta solo. -->
+        <label class="en-ajustes-toggle" for="en-ajustes-modo-celular">
+          <input type="checkbox" id="en-ajustes-modo-celular">
+          Modo celular (controles táctiles)
+        </label>
+        <p class="en-ajustes-ayuda" id="en-ajustes-celular-estado" role="status" aria-live="polite">Controles táctiles.</p>
       </section>
 
       <section class="en-ajuste-grupo" aria-labelledby="en-ajustes-sonido-titulo">
@@ -95,17 +102,21 @@
         </div>
         <button class="en-ajustes-cerrar" id="spotify-cerrar" type="button" aria-label="Cerrar Spotify">×</button>
       </div>
-      <p class="en-ajustes-ayuda">La reproducción integrada requiere Spotify Premium. La disponibilidad también depende de la cuenta y la configuración de la aplicación.</p>
+      <p class="en-ajustes-ayuda">La reproducción integrada requiere Spotify Premium. La disponibilidad también depende de la cuenta y la configuración de la aplicación (hasta 5 usuarios en nivel Personal).</p>
       <section class="en-ajuste-grupo" aria-labelledby="spotify-cuenta-titulo">
         <h3 id="spotify-cuenta-titulo">Cuenta y conexión</h3>
+        <div class="spotify-usuario-info" id="spotify-usuario-info" hidden>
+          <img class="spotify-avatar" id="spotify-avatar" alt="Foto de perfil de Spotify" hidden>
+          <span class="spotify-usuario-nombre" id="spotify-usuario-nombre"></span>
+        </div>
         <label class="en-ajustes-etiqueta" for="spotify-client-id">Client ID de Spotify</label>
         <input class="spotify-texto" id="spotify-client-id" type="text" inputmode="text" autocomplete="off" spellcheck="false" aria-describedby="spotify-redirect-help">
-        <p class="en-ajustes-ayuda" id="spotify-redirect-help">Registra ambas Redirect URI exactamente como aparecen aquí en Spotify Developer Dashboard. Para GitHub Pages, la URI sugerida incorpora la ruta actual del repositorio.</p>
+        <p class="en-ajustes-ayuda" id="spotify-redirect-help">Abre <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a>, selecciona tu app y registra ambas Redirect URI exactamente como aparecen aquí en Settings → Redirect URIs. Para GitHub Pages, la URI sugerida incorpora la ruta actual del repositorio.</p>
         <label class="en-ajustes-etiqueta" for="spotify-redirect-local">Redirect URI local</label>
         <input class="spotify-texto" id="spotify-redirect-local" type="url" inputmode="url" autocomplete="url" spellcheck="false">
         <label class="en-ajustes-etiqueta" for="spotify-redirect-production">Redirect URI de producción</label>
         <input class="spotify-texto" id="spotify-redirect-production" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="Se sugiere desde la URL pública actual">
-        <p class="en-ajustes-ayuda">Solo se necesita el Client ID público; no introduzcas un Client Secret. OAuth requiere HTTP local o HTTPS publicado; no funciona desde <code>file://</code>.</p>
+        <p class="en-ajustes-ayuda">Solo se necesita el Client ID público; no introduzcas un Client Secret. OAuth requiere HTTP local (127.0.0.1) o HTTPS publicado; no funciona desde <code>file://</code> ni <code>localhost</code>.</p>
         <div class="spotify-acciones">
           <button class="spotify-boton" id="spotify-guardar-id" type="button">Guardar configuración pública</button>
           <button class="spotify-boton spotify-principal" id="spotify-vincular" type="button">Vincular Spotify</button>
@@ -141,8 +152,14 @@
             <button class="spotify-boton" id="spotify-siguiente" type="button" aria-label="Canción siguiente" disabled>⏭</button>
             <span id="spotify-tiempo">0:00 / 0:00</span>
           </div>
-          <p class="en-ajustes-ayuda">El volumen se ajusta en Ajustes → Sonido. En Nuestro Bosque, la música compatible continúa en segundo plano.</p>
+          <p class="en-ajustes-ayuda">El volumen se ajusta en Ajustes → Sonido. En Juntos de Aventura, la música compatible continúa en segundo plano.</p>
         </section>
+      </div>
+      <div class="spotify-footer">
+        <div class="spotify-branding">
+          <span>Potenciado por Spotify Web API (nivel Personal)</span>
+        </div>
+        <p class="en-ajustes-ayuda spotify-privacidad">Aviso de privacidad: Los datos de Spotify solo se consultan en directo durante tu sesión y no se almacenan ni se usan para entrenar modelos de IA.</p>
       </div>
     </div>
   </dialog>
@@ -150,6 +167,21 @@
   <nav class="menu" id="menu" aria-label="Secciones"></nav>
 
   <main id="principal">
+
+    <!-- 0. Juegos (FASE 2.18 §2): sección principal con las tarjetas
+         de todos los juegos y acceso directo a cada uno -->
+    <section class="seccion" id="juegos" hidden>
+      <h2>Juegos</h2>
+      <p class="intro">Todos nuestros juegos en un solo sitio. Toca una tarjeta para entrar directamente.</p>
+      <div class="juegos-rejilla" id="juegos-rejilla"></div>
+
+      <!-- FASE 2.18 (§4): los diez mundos. Solo datos + fichas: cada
+           uno reutiliza un bioma existente y agrupa los niveles
+           oficiales por referencia (sin crear niveles ni arte nuevo) -->
+      <h3 class="juegos-sub">Mundos</h3>
+      <p class="intro">Diez mundos organizan la aventura. Cada uno se apoya en un bioma existente del bosque y agrupa los niveles oficiales de nuestros dos juegos; los que todavía no tienen niveles lo dicen.</p>
+      <div class="mundos-rejilla" id="mundos-rejilla"></div>
+    </section>
 
     <!-- 1. Nuestro tiempo -->
     <section class="seccion" id="tiempo" hidden>
@@ -288,14 +320,18 @@
           <div class="toast-juego" id="toast-juego" hidden></div>
           <div class="capa" id="capa" hidden></div>
         </div>
+        <!-- FASE 2.18 (§5): cruceta a la izquierda + acciones a la derecha.
+             Todo se conecta en js/tactil.js con `data-k`; las etiquetas
+             dicen lo que el botón hace de verdad. -->
         <div class="tactil" id="tactil">
-          <div class="bloque">
-            <button data-k="izq" aria-label="Izquierda">◀</button>
-            <button data-k="der" aria-label="Derecha">▶</button>
+          <div class="tactil-cruz" data-cruz>
+            <button class="cruz-arriba" data-k="salto" aria-label="Saltar">▲</button>
+            <button class="cruz-izq" data-k="izq" aria-label="Izquierda">◀</button>
+            <button class="cruz-der" data-k="der" aria-label="Derecha">▶</button>
+            <button class="cruz-abajo" data-k="abajo" aria-label="Agacharse">▼</button>
           </div>
           <div class="bloque">
-            <button data-k="correr" aria-label="Correr (interruptor)" aria-pressed="false" style="font-size:.7rem">Correr</button>
-            <button data-k="abajo" aria-label="Agacharse">▼</button>
+            <button data-k="correr" data-conmutador aria-label="Correr: se enciende y se apaga" aria-pressed="false">Correr</button>
             <button data-k="disparo" aria-label="Disparar">✦</button>
             <button class="grande" data-k="salto" aria-label="Saltar">▲</button>
           </div>
@@ -304,6 +340,8 @@
           <button class="boton sec" id="juego-pausa">Pausa</button>
           <button class="boton sec" id="juego-sonido" aria-pressed="true">Sonido: sí</button>
           <button class="boton sec" id="juego-salir">Elegir nivel</button>
+          <button class="boton sec tactil-toggle" id="juego-celular" type="button" aria-pressed="false">📱 Modo celular: no</button>
+          <button class="boton sec" id="juego-pantalla" type="button" data-pantalla="#juego" aria-pressed="false">⛶ Pantalla completa</button>
         </div>
       </div>
     </section>
@@ -343,13 +381,15 @@
         </div>
         <div class="fila-botones">
           <button class="boton sec" id="coraz-salir" type="button">Menú del juego</button>
+          <button class="boton sec tactil-toggle" id="coraz-celular" type="button" aria-pressed="false">📱 Modo celular: no</button>
+          <button class="boton sec" id="coraz-pantalla" type="button" data-pantalla="#corazones-juego" aria-pressed="false">⛶ Pantalla completa</button>
         </div>
       </div>
     </section>
 
-    <!-- 6. Nuestro Bosque (aventura cooperativa — ETAPAS 1-2: menú, fondo animado y motor del juego) -->
+    <!-- 6. Juntos de Aventura (aventura cooperativa — ETAPAS 1-2: menú, fondo animado y motor del juego) -->
     <section class="seccion" id="bosque" hidden>
-      <h2 class="solo-lectores">Nuestro Bosque</h2>
+      <h2 class="solo-lectores">Juntos de Aventura</h2>
       <div class="bosque" id="bosque-caja">
 
         <!-- Fondo de bosque mágico: lo dibuja js/bosque.js -->
@@ -363,7 +403,7 @@
         <!-- 1) Pantalla de inicio -->
         <div class="bosque-pantalla" id="bp-inicio">
           <div class="bp-logo">
-            <h3>NUESTRO BOSQUE</h3>
+            <h3>JUNTOS DE AVENTURA</h3>
             <p>Una aventura en pareja</p>
           </div>
           <button class="bp-boton bp-oro" id="bp-empezar" type="button">▶ PULSA PARA EMPEZAR</button>
@@ -372,7 +412,7 @@
         <!-- 2) Menú principal -->
         <div class="bosque-pantalla" id="bp-menu" hidden>
           <div class="bp-logo bp-logo-menor">
-            <h3>NUESTRO BOSQUE</h3>
+            <h3>JUNTOS DE AVENTURA</h3>
             <p>Una aventura en pareja</p>
           </div>
           <div class="bp-botones">
@@ -402,7 +442,7 @@
             <button class="bp-mini" id="bp-pantalla" type="button" aria-label="Pantalla completa" title="Pantalla completa (F11 o este botón)">⛶</button>
           </div>
           <div class="bp-lienzo-wrap">
-            <canvas id="bosque-lienzo" width="800" height="416" aria-label="Nuestro Bosque: aventura en pareja"></canvas>
+            <canvas id="bosque-lienzo" width="800" height="416" aria-label="Juntos de Aventura: aventura en pareja"></canvas>
 
             <!-- ETAPA 6: pantalla de nivel completado (pliego §20) -->
             <div class="bp-panel" id="bp-completado" hidden role="dialog" aria-modal="true" aria-labelledby="bp-comp-titulo">
@@ -551,6 +591,9 @@
       <p class="intro">Ocho preguntas sobre nosotros. Se cambian en config.js si quieres hacerlas más difíciles.</p>
       <p class="progreso-sorpresas">Mejor marca: <b id="quiz-mejor">0</b></p>
       <div id="quiz-caja"></div>
+      <div class="fila-botones">
+        <button class="boton sec" id="quiz-pantalla" type="button" data-pantalla="#quiz" aria-pressed="false">⛶ Pantalla completa</button>
+      </div>
     </section>
 
     <!-- 8. Búsqueda del tesoro -->
@@ -558,6 +601,9 @@
       <h2>Búsqueda del tesoro</h2>
       <p class="intro" id="tesoro-intro"></p>
       <div id="tesoro-caja"></div>
+      <div class="fila-botones">
+        <button class="boton sec" id="tesoro-pantalla" type="button" data-pantalla="#tesoro" aria-pressed="false">⛶ Pantalla completa</button>
+      </div>
     </section>
 
     <!-- 9. Citas en pixel art -->
@@ -586,6 +632,8 @@
         <div class="fila-botones">
           <button class="boton sec" id="cita-reiniciar" type="button">Volver a empezar</button>
           <button class="boton sec" id="cita-salir" type="button">Ver finales</button>
+          <button class="boton sec tactil-toggle" id="cita-celular" type="button" aria-pressed="false">📱 Modo celular: no</button>
+          <button class="boton sec" id="cita-pantalla" type="button" data-pantalla="#citas-juego" aria-pressed="false">⛶ Pantalla completa</button>
         </div>
       </div>
     </section>
@@ -612,6 +660,8 @@
   <script src="js/motor.js"></script>
   <script src="js/niveles.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/tactil.js"></script>              <!-- FASE 2.18 (§5): controles táctiles reutilizables -->
+  <script src="js/pantalla-completa.js"></script>   <!-- FASE 2.18 (§6): pantalla completa de todos los juegos -->
   <script src="js/personajes.js"></script>
   <script src="js/tiempo.js"></script>
   <script src="js/recuerdos.js"></script>

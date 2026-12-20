@@ -125,6 +125,17 @@
   let rafId = 0, ultimo = 0, acum = 0, cam = 0, finT = 0;
   let skinsHechos = false;
 
+  // ---------- FASE 2.18 (§3): PROBAR un nivel del editor de Mundo ----------
+  // `prop` es el documento que se está probando cuando NO es uno de los
+  // 3 oficiales de `window.NIVELES` (que siguen intactos y con exactamente
+  // 3 entradas). Nada de progreso, mejores marcas ni monedas grandes se
+  // apunta con un nivel propio: solo se juega.
+  let prop = null;
+  // La definición que se está jugando (la propia si la hay; si no, la oficial)
+  function defJugada() { return prop || NIVELES[idx] || NIVELES[0]; }
+  // Reiniciar el nivel QUE SE ESTÁ JUGANDO (el propio sigue siendo el propio)
+  function reiniciar() { return prop ? iniciarNivel(idx, prop) : iniciarNivel(idx); }
+
   // ---------- Dibujo ----------
   function tira(c, factor, y) {
     const x = -Math.round((cam * factor) % c.width);   // enteros: el fondo no tiembla al desplazarse
@@ -182,6 +193,112 @@
       ctx.drawImage(FIJ.estrella,
         Math.round(p.x + p.w / 2 + Math.cos(a) * 26 - 8),
         Math.round(p.y + p.h / 2 + Math.sin(a) * 20 - 8), 16, 16);
+    }
+  }
+
+  /* ============================================================
+     FASE 2.18 (§3) — VISTA PREVIA PARA EL EDITOR DE NIVELES
+     ------------------------------------------------------------
+     Dibuja un mapa de texto TAL COMO SE JUEGA (bloques, monedas,
+     enemigos, banderas, castillo, princesa) sobre el contexto que
+     le pasen, sin tocar la partida en curso ni el estado global.
+     La usa el editor de niveles de "Nuestro Mundo" (mismo
+     contrato que BOSQUE_JUEGO.pintarPreview para el Bosque).
+     ============================================================ */
+  function pintarPreview(g, mapa, op) {
+    if (!g || !g.canvas) return;
+    op = op || {};
+    const W = g.canvas.width;
+    const txt = Array.isArray(mapa) ? mapa.map(String) : String(mapa || "").split("\n");
+    const tem = (op.tema && PIXEL.TEMAS && PIXEL.TEMAS[op.tema]) ? op.tema : "dia";
+    let R = null;
+    try { R = recursosTema(tem); } catch (e) { R = null; }
+    if (!R) return;
+    g.imageSmoothingEnabled = false;
+    // Cielo repetido: los mapas de Mundo son mucho más anchos que la pantalla
+    const cielo = R.fondo && R.fondo.cielo;
+    if (cielo && cielo.width) {
+      for (let x = 0; x < W; x += cielo.width) g.drawImage(cielo, x, 0);
+    }
+    let st = null;
+    try { st = M.crear({ mapa: txt, tema: tem, nombre: "Vista previa" }); } catch (e) { st = null; }
+    if (!st) return;
+    const S = R.tiles;
+    const icono = !!op.icono;                     // miniatura de la paleta: nada se sale
+    const yDe = (v) => (icono ? Math.max(0, v) : v);
+
+    // Decoración y castillo (detrás del mapa)
+    for (const d of st.decor) {
+      const sp = S.decor && S.decor[d.v];
+      if (sp) g.drawImage(sp, d.x, yDe(d.y - sp.height * 2), sp.width * 2, sp.height * 2);
+    }
+    if (st.castillo && R.castillo) {
+      g.drawImage(R.castillo, st.castillo.x, yDe(st.castillo.base - 192));
+    }
+
+    // Mapa: bloques (mismo dibujo que en partida)
+    for (let f = 0; f < FILAS; f++) {
+      const fila = st.mapa[f];
+      if (!fila) continue;
+      for (let c = 0; c < fila.length; c++) {
+        const t = fila[c];
+        if (t === M.VACIO) continue;
+        let sp;
+        if (t === M.SUELO) sp = (f > 0 && st.mapa[f - 1][c] === M.SUELO) ? S.tierra : S.pasto;
+        else if (t === M.LADRILLO) sp = S.ladrillo;
+        else if (t === M.PIEDRA) sp = S.piedra;
+        else if (t === M.REGALO) sp = S.regalo;
+        else if (t === M.USADO) sp = S.regaloUsado;
+        else sp = S.pincho;
+        if (sp) g.drawImage(sp, c * T, f * T, T, T);
+      }
+    }
+
+    // Plataformas móviles
+    for (const m of st.moviles) {
+      let spr = null;
+      try { spr = PIXEL.plataforma(m.w); } catch (e) { spr = null; }
+      if (spr) g.drawImage(spr, Math.round(m.x), Math.round(m.y));
+    }
+
+    // Monedas, rosas y monedas grandes
+    for (const m of st.monedas) if (!m.tomada) g.drawImage(FIJ.moneda, m.x - 16, m.y - 16, 32, 32);
+    for (const r of st.rosas) if (!r.tomada) g.drawImage(FIJ.rosa, r.x - 16, r.y - 16, 32, 32);
+    for (const gg of st.grandes) if (!gg.tomada) g.drawImage(FIJ.moneda, Math.round(gg.x) - 24, Math.round(gg.y - 24), 48, 48);
+
+    // Banderas de punto de control (dibujo simple, sin animación)
+    for (const b of st.banderas) {
+      g.fillStyle = "#E6D7F2"; g.fillRect(b.x + 14, b.y - 56, 4, 56);
+      g.fillStyle = "#291A35"; g.fillRect(b.x + 12, b.y - 58, 8, 4);
+      g.fillStyle = "#6A3D91"; g.fillRect(b.x + 18, b.y - 32, 22, 16);
+    }
+
+    // Enemigos (pose inicial de cada uno)
+    for (const e of st.enemigos) {
+      if (e.estado === "muerto") continue;
+      const fr = Math.floor(e.t / 12) % 2, SZ = 40;
+      let sp, top;
+      if (e.tipo === "gelatina") { sp = fr ? FIJ.gelatinaB : FIJ.gelatinaA; top = e.y + e.h - SZ; }
+      else if (e.tipo === "erizo") { sp = fr ? FIJ.erizoB : FIJ.erizoA; top = e.y + e.h - SZ + 5; }
+      else { sp = fr ? FIJ.murcielagoB : FIJ.murcielagoA; top = e.y - 5; }
+      if (sp) g.drawImage(sp, Math.round(e.x + e.w / 2) - SZ / 2, Math.round(top) - SZ / 2, SZ, SZ);
+    }
+
+    // Princesa (la meta) y el punto de salida del jugador
+    const pr = st.princesa;
+    if (pr && PJ && PJ.dibujar) {
+      try {
+        PJ.dibujar(g, SKINS_P[skinP].set, "idle", pr.x, Math.max(0, pr.y), pr.w, pr.h,
+                   escalaSet(SKINS_P[skinP].set, ALTO_P, BASE_P), true, 0, 0);
+      } catch (e) { /* sin retrato cargado: se queda el mapa */ }
+    }
+    const ini = st.inicio;
+    if (ini && PJ && PJ.dibujar) {
+      try {
+        const px = ini.c * T + (T - 22) / 2, py = (ini.f + 1) * T - 46;
+        PJ.dibujar(g, SKINS_J[skinJ].set, "idle", px, py, 22, 46,
+                   escalaSet(SKINS_J[skinJ].set, ALTO_J, BASE_J), false, 0, 0);
+      } catch (e) { /* nada */ }
     }
   }
 
@@ -407,16 +524,18 @@
       if (e === "estrella") destello("brillo");   // destello dorado al recoger la estrella
       if (e === "monedaGrande") { destello("brillo"); guardarGrande(); }   // oro al instante y se apunta la marca
       if (e === "rosa" && s.totalRosas > 0 && s.nRosas === s.totalRosas) APP.marca("rosas:any");
-      else if (e === "ganar") { APP.marca("nivel:" + NIVELES[idx].id); finT = 0; guardarMejor(); }
+      else if (e === "ganar") { if (!prop) APP.marca("nivel:" + NIVELES[idx].id); finT = 0; guardarMejor(); }
     }
     ev.length = 0;
   }
   function guardarMejor() {
+    if (prop) return;                        // FASE 2.18 (§3): un nivel de prueba no puntúa
     const k = "mejor:" + NIVELES[idx].id;
     if (s.puntos > APP.dato(k, 0)) APP.ponerDato(k, s.puntos);
   }
   // La moneda grande queda apuntada la primera vez: con las vidas, el tiempo y el nivel
   function guardarGrande() {
+    if (prop) return;                        // FASE 2.18 (§3): un nivel de prueba no puntúa
     const k = "grande:" + NIVELES[idx].id;
     if (!APP.dato(k, null)) APP.ponerDato(k, { vidas: s.intentos, tiempo: s.tiempo, fecha: Date.now() });
   }
@@ -472,7 +591,13 @@
   }
   function parar() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
 
-  function soltarTeclas() { for (const k in K) K[k] = false; APP.$$("#tactil button").forEach((b) => b.classList.remove("activo")); }
+  function soltarTeclas() {
+    for (const k in K) K[k] = false;
+    // FASE 2.18 (§5): también se limpian los botones táctiles (dedos e
+    // interruptores) para que ninguno se quede «pulsado» tras la pausa.
+    if (window.TACTIL && TACTIL.soltar) TACTIL.soltar();
+    else APP.$$("#tactil button").forEach((b) => b.classList.remove("activo"));
+  }
 
   // ---------- Pantallas encima del juego ----------
   const capa = $("#capa");
@@ -486,9 +611,9 @@
   ]);
 
   function pantallaListo() {
-    const d = NIVELES[idx];
+    const d = defJugada();
     mostrarCapa([
-      el("h3", { texto: "Nivel " + d.id + ": " + d.nombre }),
+      el("h3", { texto: prop ? ("Probar: " + (d.nombre || "Nivel propio")) : ("Nivel " + d.id + ": " + d.nombre) }),
       el("p", { texto: "Llega al castillo y encuentra a la princesa. Cuidado con los huecos, los pinchos y los enemigos." }),
       el("p", { texto: "Tienes 3 intentos y 3 corazones por intento." }),
       el("div", { clase: "fila-botones" }, [boton("¡Jugar!", comenzar), boton("Elegir nivel", salir, true)])
@@ -501,7 +626,7 @@
     fase = "pausa"; parar(); soltarTeclas();
     mostrarCapa([
       el("h3", { texto: "Pausa" }),
-      el("div", { clase: "fila-botones" }, [boton("Continuar", reanudar), boton("Reiniciar nivel", () => iniciarNivel(idx), true), boton("Elegir nivel", salir, true)])
+      el("div", { clase: "fila-botones" }, [boton("Continuar", reanudar), boton("Reiniciar nivel", reiniciar, true), boton("Elegir nivel", salir, true)])
     ]);
   }
   function reanudar() { if (fase !== "pausa") return; ocultarCapa(); fase = "jugando"; arrancar(); }
@@ -511,32 +636,40 @@
     mostrarCapa([
       el("h3", { texto: "Se acabaron los intentos" }),
       el("p", { texto: "No pasa nada, todos los reinos se cruzan a la segunda… o a la tercera." }),
-      el("div", { clase: "fila-botones" }, [boton("Intentar de nuevo", () => iniciarNivel(idx)), boton("Elegir nivel", salir, true)])
+      el("div", { clase: "fila-botones" }, [boton("Intentar de nuevo", reiniciar), boton("Elegir nivel", salir, true)])
     ]);
   }
 
   function mostrarVictoria() {
     soltarTeclas();
-    const d = NIVELES[idx], ultimoNivel = idx === NIVELES.length - 1;
+    const d = defJugada(), propio = !!prop;
+    // FASE 2.18 (§3): un nivel probado desde el editor NO avanza la ruta
+    // (ni "siguiente nivel" ni el mensaje final de los 3 oficiales).
+    const ultimoNivel = !propio && idx === NIVELES.length - 1;
     const msgFinal = el("p", { clase: "mensaje-final",
       texto: ultimoNivel ? CFG.mensajeFinal : "¡Un reino menos! El siguiente es más difícil.",
       ruta: ultimoNivel ? "mensajeFinal" : null });
     if (ultimoNivel && CFG.mostrarPendientes) msgFinal.appendChild(APP.pend());
-    const nuevo = s.puntos > 0 && s.puntos >= APP.dato("mejor:" + d.id, 0);
+    const nuevo = !propio && s.puntos > 0 && s.puntos >= APP.dato("mejor:" + d.id, 0);
     mostrarCapa([
-      el("h3", { texto: ultimoNivel ? "¡Llegaste hasta ella!" : "¡Nivel " + d.id + " superado!" }),
+      el("h3", { texto: ultimoNivel ? "¡Llegaste hasta ella!"
+        : (propio ? "¡Nivel superado!" : "¡Nivel " + d.id + " superado!") }),
       retratos(),
       msgFinal,
       el("p", { texto: s.puntos + " puntos · " + s.nMonedas + " monedas · rosas " + s.nRosas + "/" + s.totalRosas + (s.totalGrandes ? " · monedas grandes " + s.nGrandes + "/" + s.totalGrandes : "") + (nuevo ? " · ¡mejor marca!" : "") }),
       el("div", { clase: "fila-botones" }, [
-        ultimoNivel ? null : boton("Siguiente nivel", () => iniciarNivel(idx + 1)),
-        boton("Jugar otra vez", () => iniciarNivel(idx), !ultimoNivel),
+        (propio || ultimoNivel) ? null : boton("Siguiente nivel", () => iniciarNivel(idx + 1)),
+        boton("Jugar otra vez", reiniciar, !ultimoNivel),
         boton("Elegir nivel", salir, true)
       ])
     ]);
   }
 
   // ---------- Menú de niveles y skins ----------
+  // FASE 2.18 (§4): mundo oficial al que pertenece el nivel (solo
+  // LEE CONFIG.mundos; los niveles y los biomas no se tocan).
+  const mundoDe = (id) => ((window.CONFIG && CONFIG.mundos) || []).find((m) =>
+    (m.niveles || []).some((r) => r.juego === "mundo" && r.id === id)) || null;
   const nivelAbierto = (i) => i === 0 || APP.tiene("nivel:" + NIVELES[i - 1].id);
   function pintarNiveles() {
     const cont = $("#niveles"); cont.textContent = "";
@@ -548,6 +681,9 @@
         el("div", { clase: "tira", style: "background:" + grad }),
         el("div", { clase: "cuerpo" }, [
           el("h3", { texto: "Nivel " + d.id + ": " + d.nombre }),
+          // FASE 2.18 (§4): etiqueta del mundo (solo si el nivel está
+          // clasificado en CONFIG.mundos; si no, la tarjeta queda igual).
+          ...(mundoDe(d.id) ? [el("span", { clase: "mundo-badge", texto: mundoDe(d.id).nombre })] : []),
           el("p", { clase: "estrellas-dif", texto: "★".repeat(d.dificultad) + "☆".repeat(3 - d.dificultad), "aria-label": "Dificultad " + d.dificultad + " de 3" }),
           el("p", { texto: abierto ? (APP.tiene("nivel:" + d.id) ? "Superado" + (mejor ? " · mejor: " + mejor : "") : "Por jugar") : "Pasa el nivel " + NIVELES[i - 1].id + " para abrirlo" })
         ])
@@ -578,9 +714,13 @@
     });
   }
 
-  function iniciarNivel(i) {
+  // FASE 2.18 (§3): segundo parámetro opcional con un documento PROPIO
+  // (lo que se está editando en el editor de niveles de Mundo). Sin él,
+  // todo funciona exactamente igual que siempre con los 3 oficiales.
+  function iniciarNivel(i, defPropio) {
     idx = i;
-    const def = NIVELES[i];
+    prop = defPropio || null;
+    const def = defPropio || NIVELES[i] || NIVELES[0];
     tema = def.tema; rec = recursosTema(tema);
     s = M.crear(def);
     cam = Math.max(0, Math.min(s.mundo - VW, s.j.x - VW / 2));
@@ -593,6 +733,7 @@
   }
   function salir() {
     parar(); fase = "menu"; soltarTeclas(); ocultarCapa();
+    prop = null;
     if (MUS()) MUS().reanudar();
     $("#juego").hidden = true; $("#mundo-menu").hidden = false;
     pintarNiveles(); pintarSkins(); pintarGrandes();
@@ -611,13 +752,12 @@
   window.addEventListener("keyup", (e) => { const k = MAPA[e.key]; if (k) K[k] = false; });
   window.addEventListener("blur", soltarTeclas);
 
+  // FASE 2.18 (§5): los controles táctiles viven en js/tactil.js y son
+  // los MISMOS de siempre (data-k → K); aquí solo se conectan.
   function conectarTactil() {
+    if (window.TACTIL && TACTIL.conectar) { TACTIL.conectar($("#tactil"), { k: K }); return; }
     APP.$$("#tactil button").forEach((b) => {
       const k = b.dataset.k;
-      if (k === "correr") {                       // "Correr" funciona como interruptor
-        b.addEventListener("click", () => { K.correr = !K.correr; b.classList.toggle("activo", K.correr); b.setAttribute("aria-pressed", String(K.correr)); });
-        return;
-      }
       const on = (e) => { e.preventDefault(); K[k] = true; b.classList.add("activo"); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } };
       const off = () => { K[k] = false; b.classList.remove("activo"); };
       b.addEventListener("pointerdown", on);
@@ -645,5 +785,9 @@
   const MUS = () => window.MUSICA;
   function soltarKeys() { soltarTeclas(); }
 
-  window.JUEGO = { iniciarNivel, salir, comenzar, K, estado: () => s, fase: () => fase, bucleActivo: () => !!rafId, pausar, reanudar };   // para pruebas
+  window.JUEGO = { iniciarNivel, salir, comenzar, K, estado: () => s, fase: () => fase, bucleActivo: () => !!rafId, pausar, reanudar,
+                   // FASE 2.18 (§3): vista previa de mapas para el editor de niveles
+                   pintarPreview,
+                   // La definición que se está jugando (oficial o propia del editor)
+                   jugando: () => defJugada(), esPropio: () => !!prop };   // para pruebas
 })();

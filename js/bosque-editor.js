@@ -91,6 +91,34 @@
     { s: "s", n: "Estrella +500" }
   ];
 
+  // ============================================================
+  // FASE 2.18 (§3) — PALETA DE "NUESTRO MUNDO"
+  // ------------------------------------------------------------
+  // Los 19 símbolos que interpreta js/motor.js (mismo lenguaje que
+  // la cabecera de js/niveles.js). Al elegir el modo Mundo se usa
+  // ESTA lista; la del Bosque queda intacta y se recupera al volver.
+  // ============================================================
+  const PALETA_MUNDO = [
+    { s: ".", n: "Vacío / goma" },
+    { cab: "Terreno" },
+    { s: "#", n: "Suelo" }, { s: "B", n: "Ladrillo" }, { s: "P", n: "Piedra" },
+    { s: "^", n: "Pinchos (duelen)" },
+    { cab: "Cajas" },
+    { s: "?", n: "Caja con moneda" }, { s: "H", n: "Caja con corazón" },
+    { s: "S", n: "Caja con estrella" },
+    { cab: "Puntos" },
+    { s: "o", n: "Moneda" }, { s: "r", n: "Rosa lila (500)" },
+    { s: "G", n: "Moneda grande" }, { s: "*", n: "Decoración" },
+    { cab: "Enemigos" },
+    { s: "g", n: "Gelatina (se aplasta)" }, { s: "e", n: "Erizo (hay que dispararle)" },
+    { s: "m", n: "Murciélago (vuela)" },
+    { cab: "Recorrido" },
+    { s: "F", n: "Bandera (punto de control)" }, { s: "@", n: "Salida del jugador" },
+    { s: "C", n: "Castillo (llegada)" }, { s: "$", n: "Princesa" }
+  ];
+  // Los símbolos VÁLIDOS en Mundo (para no pegar bloques del Bosque)
+  const SIMS_MUNDO = new Set(PALETA_MUNDO.filter((p) => p.s).map((p) => p.s));
+
   // Las 6 herramientas de edición (iconos SVG, sin emojis)
   const HERRAMIENTAS = [
     { id: "pincel", n: "Pincel", t: "B", svg: '<path d="M3.2 13.2c2.1 0 3.3-1.2 3.3-3.1 0-1.1-1-2.1-2.1-2.1S2.3 8.9 2.3 10c0 1.9.3 3.2.9 3.2z" fill="currentColor"/><path d="M6.4 8.6l6-6 2 2-6 6z" fill="currentColor"/>' },
@@ -119,13 +147,84 @@
     "m": "#ffd23f", "v": "#ff8fa3", "c": "#7fe3ff", "h": "#ff8fa3", "s": "#fff1a8",
     // FASE 2.13: los 8 bloques nuevos (para que el minimapa los distinga)
     "_": "#cfa062", ">": "#ff9a3c", "%": "#c7ab74", "~": "#8d97ad",
-    "S": "#3ce0d2", "H": "#8fd0f7", "^": "#a8b4cc", "!": "#ff4d5e"
+    "S": "#3ce0d2", "H": "#8fd0f7", "^": "#a8b4cc", "!": "#ff4d5e",
+    // FASE 2.18 (§3): colores de los SÍMBOLOS de "Nuestro Mundo"
+    // (solo se AÑADEN colores: los del Bosque no cambian y los símbolos
+    //  que ya estaban aquí se quedan con su color de siempre)
+    "?": "#f0c14b", "r": "#f78fd0", "e": "#b9c0d4", "F": "#a78bfa",
+    "C": "#d9c7a3", "$": "#ffb3c7"
   };
 
   // ------------------------------------------------------------
   // Estado del editor
   // ------------------------------------------------------------
   let niv = 1;                       // 0 = escena de prueba, 1..6 niveles
+  // ============================================================
+  // FASE 2.18 (§3) — MODO MUNDO: editar niveles de "Nuestro Mundo"
+  // ------------------------------------------------------------
+  // El editor sigue siendo UNO SOLO. `modo` decide sobre qué juego
+  // trabaja: "bosque" (por defecto, tal siempre) o "mundo". Los
+  // niveles OFICIALES de Mundo (window.NIVELES) solo se LEE: si se
+  // editan, al guardar se crea una copia propia. Esos 3 oficiales
+  // nunca se mutan y `window.NIVELES` sigue teniendo exactamente 3.
+  let modo = "bosque";
+  let selBosque = "#";               // símbolo elegido en el Bosque (se restaura al volver)
+  const CLAVE_MUNDO = "entre-nosotros-mundo-niveles-v1";   // niveles propios de Mundo
+  let mundoPropios = leerMundoPropios();     // [{ n, nombre, tema, mapa }]
+  function esMundo() { return modo === "mundo"; }
+  function oficialesMundo() { return Array.isArray(window.NIVELES) ? window.NIVELES : []; }
+  function leerMundoPropios() {
+    try {
+      const t = window.localStorage.getItem(CLAVE_MUNDO);
+      const v = t ? JSON.parse(t) : [];
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function guardarMundoPropios(lista) {
+    try { window.localStorage.setItem(CLAVE_MUNDO, JSON.stringify(lista || [])); return true; }
+    catch (e) { return false; }
+  }
+  // El tema con el que se dibuja/juega un nivel de Mundo (por defecto "dia")
+  function temaMundo() {
+    const t = def() && def().tema;
+    return (t && window.PIXEL && PIXEL.TEMAS && PIXEL.TEMAS[t]) ? t : "dia";
+  }
+  // El dibujante del juego activo: el de Mundo o el del Bosque
+  function dibujador() { return esMundo() ? window.JUEGO : JUEGO; }
+  // Los objetos de un mapa de Mundo: UN objeto por celda ocupada
+  // (el motor de Mundo interpreta UN carácter por celda: no hay apilado).
+  function derivarMundo(terreno, previos) {
+    const grupos = new Map();
+    (previos || []).forEach((o) => {
+      if (!o) return;
+      const k = o.col + "," + o.fila;
+      if (!grupos.has(k)) grupos.set(k, []);
+      grupos.get(k).push(o);
+    });
+    const contador = {};
+    (previos || []).forEach((o) => {
+      const m = /^([a-z]+)-(\d+)$/.exec((o && o.id) || "");
+      if (m) contador[m[1]] = Math.max(contador[m[1]] || 0, Number(m[2]));
+    });
+    const out = [];
+    for (let f = 0; f < terreno.length; f++) {
+      const fila = terreno[f];
+      for (let c = 0; c < fila.length; c++) {
+        const ch = fila[c];
+        if (ch === ".") continue;
+        const lista = grupos.get(c + "," + f) || [];
+        let base = lista.find((o) => o.simbolo === ch) || null;
+        if (base) { base.col = c; base.fila = f; delete base.orden; }   // misma ID y propiedades
+        else {
+          const n = (contador.mundo || 0) + 1; contador.mundo = n;
+          base = { id: "mundo-" + String(n).padStart(3, "0"), tipo: "mundo",
+                   simbolo: ch, col: c, fila: f, propiedades: {} };
+        }
+        out.push(base);
+      }
+    }
+    return out;
+  }
   let filas = [];                    // terreno en edición: arrays de letras (fuente de verdad)
   let objetos = [];                  // objetos con ID único, tipo, celda y propiedades
   let ordenCapas = NIV.IDS_CAPA.slice();  // orden de dibujo (9 capas)
@@ -164,9 +263,11 @@
   let selOrigen = null;              // celda donde empezó el arrastre de mover
   let moverHasta = null;             // celda bajo el ratón al mover
   let clicLimpio = false;            // la marquesina no se ha movido todavía
+  let marquesinaModo = null;         // FASE 2.17: "new" | "add" | "quit" (marquesina)
   let geom = null;                   // {c1,f1,c2,f2} de línea/rectángulo en curso
 
   let panel, paleta, lienzo, selNiv, estadoEl, salida, btnVolver;
+  let selJuego = null;                 // FASE 2.18 (§3): select «Juego» de la barra
   let base = null;                   // lienzo aparte: dibujo del juego + rejilla
   let baseSucia = true;              // hay que regenerar la base (el mapa cambió)
   let hover = null;                  // celda bajo el ratón (recuadro para apuntar)
@@ -177,11 +278,18 @@
   // FASE 2.11.1: también busca entre los niveles CREADOS por el
   // usuario (CFG.bosque.nivelesUsuario, n ≥ 7). Los 6 oficiales
   // siguen siendo los primeros y nunca se sustituyen.
+  // FASE 2.18 (§3): en MODO MUNDO leen de OTRO sitio (los 3
+  // oficiales de window.NIVELES + los propios en localStorage).
   function leerPropios() {
+    if (esMundo()) return mundoPropios;
     const b = CFG.bosque || {};
     return Array.isArray(b.nivelesUsuario) ? b.nivelesUsuario : [];
   }
   function listaPropia() {
+    if (esMundo()) {
+      if (!Array.isArray(mundoPropios)) mundoPropios = [];
+      return mundoPropios;
+    }
     const b = CFG.bosque;
     if (!Array.isArray(b.nivelesUsuario)) b.nivelesUsuario = [];
     return b.nivelesUsuario;
@@ -189,16 +297,30 @@
   function buscarDef(n) {
     n = Number(n);
     if (!isFinite(n)) return null;
+    if (esMundo()) {
+      const of = oficialesMundo();
+      if (n >= 0 && n < of.length) return of[n] || null;     // oficial: SOLO se lee
+      return mundoPropios.find((x) => Number(x.n) === n) || null;
+    }
     if (n === 0) return CFG.bosque.escenaPrueba || null;
-    const of = (CFG.bosque.niveles || []).find((x) => x.n === n);
-    if (of) return of;
+    const of2 = (CFG.bosque.niveles || []).find((x) => x.n === n);
+    if (of2) return of2;
     return leerPropios().find((x) => x.n === n) || null;
   }
   // Los originales (escena + los 6 oficiales) están PROTEGIDOS:
   // la gestión de niveles no los crea, renombra, duplica ni borra.
-  function esOriginal(n) { return Number(n) >= 0 && Number(n) <= 6; }
+  // FASE 2.18 (§3): en Mundo, los oficiales son los 3 de window.NIVELES.
+  function esOriginal(n) {
+    if (esMundo()) { const k = oficialesMundo().length; return Number(n) >= 0 && Number(n) < k; }
+    return Number(n) >= 0 && Number(n) <= 6;
+  }
 
   function def() {
+    if (esMundo()) {
+      const d = buscarDef(niv);
+      if (d) return d;
+      return oficialesMundo()[0] || {};
+    }
     if (niv > 0) {
       const d = buscarDef(niv);
       if (d) return d;
@@ -269,8 +391,12 @@
             " · " + fu + " fuente" + (fu === 1 ? "" : "s") + " de luz"
           : "Sin capa: el nivel se ve exactamente igual que siempre.";
       }
+      // FASE 2.16 (R3): el checkbox refleja que la capa EXISTE (igual que su
+      // propio listener, que la crea al marcarla). Si se sincronizara con
+      // capaActiva(), una capa recién creada (aún sin pintar) devolvería null
+      // y el checkbox se desmarcaría solo justo al activarlo.
       const chk = document.getElementById("ed-osc-on");
-      if (chk) chk.checked = !!capaActiva();
+      if (chk) chk.checked = !!oscuridad;
     }
     baseSucia = true; pedirPintar();
   }
@@ -282,6 +408,15 @@
   // de referencias, el inspector y el borrado trabajarían con datos
   // obsoletos.
   function sincronizar() {
+    // FASE 2.18 (§3): en Mundo el modelo se deriva del mapa con las
+    // reglas de Mundo (un objeto por celda; sin capas ni apilado).
+    if (esMundo()) {
+      const ids = seleccion.map((o) => o.id);
+      objetos = derivarMundo(filas, objetos);
+      const porId = new Map(objetos.map((o) => [o.id, o]));
+      seleccion = ids.map((id) => porId.get(id)).filter(Boolean);
+      return;
+    }
     if (!NIV) return;
     const ids = seleccion.map((o) => o.id);
     objetos = NIV.derivarObjetos(filas, objetos);
@@ -340,7 +475,8 @@
     originalObjetos = def().objetos ? NIV.clonarObjetos(def().objetos) : null;
     originalCapas = (Array.isArray(def().capas) && def().capas.length === NIV.IDS_CAPA.length)
       ? def().capas.slice() : null;
-    objetos = snap ? NIV.clonarObjetos(snap.o) : NIV.derivarObjetos(filas, null);
+    objetos = snap ? NIV.clonarObjetos(snap.o)
+                   : (esMundo() ? derivarMundo(filas, null) : NIV.derivarObjetos(filas, null));
     seleccion = [];
     if (snap && Array.isArray(snap.orden) && snap.orden.length === NIV.IDS_CAPA.length) {
       ordenCapas = snap.orden.slice();
@@ -350,10 +486,12 @@
     // FASE 2.10.2: la capa de oscuridad del nivel (null = sin capa)
     oscuridad = snap ? (NIV.normalizarOscuridad(snap.os) || null)
                      : (NIV.normalizarOscuridad(def().oscuridad) || null);
+    if (esMundo()) oscuridad = null;             // FASE 2.18 (§3): Mundo no tiene capa
     oscuridadOriginal = NIV.copiarOscuridad(oscuridad);
     hist.limpiar();
     ajustarLienzo();
-    refrescarInspector(); refrescarCapas(); refrescarOscuridad();
+    refrescarInspector(); refrescarCapas();
+    if (!esMundo()) refrescarOscuridad();     // FASE 2.18 (§3): en Mundo ese panel está oculto
     avisarBorrador();
   }
 
@@ -498,7 +636,10 @@
     if (marquesina) {
       const a = Math.min(marquesina.c1, marquesina.c2), b = Math.max(marquesina.c1, marquesina.c2);
       const t = Math.min(marquesina.f1, marquesina.f2), u = Math.max(marquesina.f1, marquesina.f2);
-      ctx.strokeStyle = "rgba(255,235,120,.95)";
+      // FASE 2.17: verde = añade, rojo = quita, amarillo = reemplaza
+      ctx.strokeStyle = marquesinaModo === "add" ? "rgba(120,235,150,.95)"
+        : marquesinaModo === "quit" ? "rgba(255,120,120,.95)"
+        : "rgba(255,235,120,.95)";
       ctx.lineWidth = 2;
       ctx.setLineDash([7, 5]);
       ctx.strokeRect(a * T + 1, t * T + 1, (b - a + 1) * T - 2, (u - t + 1) * T - 2);
@@ -540,14 +681,15 @@
     const g = base.getContext("2d");
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, base.width, base.height);
-    if (JUEGO && JUEGO.pintarPreview) {
+    const dib = dibujador();
+    if (dib && dib.pintarPreview) {
       const ocultas2 = {};
       ocultas.forEach((id) => { ocultas2[id] = true; });
-      JUEGO.pintarPreview(g, serializar(), {
-        tema: (def().tema || ""), ancho: base.width,
+      dib.pintarPreview(g, serializar(), {
+        tema: (esMundo() ? temaMundo() : (def().tema || "")), ancho: base.width,
         // FASE 2.5: el modelo (con el subtipo de cada enemigo)
         // para que la vista previa del editor pinte lo que se juega.
-        objetos: NIV ? NIV.clonarObjetos(objetos) : null,
+        objetos: (!esMundo() && NIV) ? NIV.clonarObjetos(objetos) : null,
         capas: { orden: ordenCapas.slice(), ocultas: ocultas2 }
       });
     }
@@ -636,14 +778,20 @@
       g.setLineDash([]);
       return;
     }
-    if (JUEGO && JUEGO.pintarPreview) {
-      JUEGO.pintarPreview(g, ["...", "." + sim + "."], { ancho: cv.width });
+    const dib = dibujador();
+    if (dib && dib.pintarPreview) {
+      // FASE 2.18 (§3): en Mundo la miniatura se dibuja con el juego
+      // de Mundo y con `icono: true` para que nada se salga del cuadro.
+      // En Bosque la llamada queda EXACTAMENTE igual que siempre.
+      const op = esMundo() ? { ancho: cv.width, icono: true, tema: temaMundo() }
+                           : { ancho: cv.width };
+      dib.pintarPreview(g, ["...", "." + sim + "."], op);
     }
   }
 
   function pintarPaleta() {
     paleta.innerHTML = "";
-    PALETA.forEach((p) => {
+    (esMundo() ? PALETA_MUNDO : PALETA).forEach((p) => {
       if (p.cab) {
         const h = document.createElement("div");
         h.className = "ed-cab-paleta";
@@ -709,8 +857,16 @@
   // ------------------------------------------------------------
   function fijarHerramienta(h) {
     if (!HERRAMIENTAS.some((x) => x.id === h)) return herramienta;
+    // FASE 2.18 (§3): la capa de oscuridad es del Bosque; en Mundo no.
+    if (esMundo()) {
+      const solo = HERRAMIENTAS.find((x) => x.id === h);
+      if (solo && solo.osc) {
+        mostrar("ed-estado ed-aviso", "🔒 la oscuridad es una capa del Bosque: vuelve a «Bosque» para usarla");
+        return herramienta;
+      }
+    }
     herramienta = h;
-    marquesina = null; selModo = null; geom = null;
+    marquesina = null; marquesinaModo = null; selModo = null; geom = null;
     document.querySelectorAll("#ed-herr button, #ed-herr-osc button").forEach((b) =>
       b.classList.toggle("on", b.dataset.her === h));
     lienzo.style.cursor = (h === "seleccion") ? "pointer" : "crosshair";
@@ -724,6 +880,7 @@
   // ¿Se puede tocar esa celda? Las capas ocultas o bloqueadas no
   // se editan (ni se pintan ni se borran).
   function capaPermite(c, f, ch) {
+    if (esMundo()) return true;              // FASE 2.18 (§3): Mundo no tiene capas
     if (!NIV) return true;
     const nueva = NIV.capaDe(ch);
     if (nueva && (ocultas.has(nueva) || bloqueadas.has(nueva))) return false;
@@ -736,7 +893,9 @@
     if (avisoCapa) return;
     avisoCapa = true;
     mostrar("ed-estado ed-aviso", "🔒 esa capa está oculta o bloqueada (mira «Capas»)");
-    setTimeout(() => { avisoCapa = false; }, 1600);
+    // FASE 2.16 (R1): al cumplirse el plazo se refresca el estado, para que el
+    // aviso no se quede colgado cuando ya no corresponde.
+    setTimeout(() => { avisoCapa = false; actualizarEstado(); }, 1600);
   }
 
   function pintarCelda(c, f, ch) {
@@ -744,6 +903,18 @@
     const actual = (filas[f][c] || ".");
     if (actual === ch) return;
     if (!capaPermite(c, f, ch)) { avisarCapa(); return; }
+    // ---- FASE 2.18 (§3): MODO MUNDO ----
+    // El motor de Mundo lee UN carácter por celda: no hay apilado ni
+    // capas. Se pinta y se vuelve a derivar el modelo, igual que antes.
+    if (esMundo()) {
+      hist.empezar("pintar " + (ch === "." ? "borrar" : ch));
+      filas[f][c] = ch;
+      sincronizar();
+      baseSucia = true;
+      if (objetos.length !== ultimosObjs || seleccion.length !== ultimosSel) refrescarInspector();
+      pedirPintar(); actualizarEstado();
+      return;
+    }
     // ---- FASE 2.9: APILAR EN VEZ DE PISAR ----
     // · goma (".") → se va el carácter Y todos los objetos de la celda.
     // · símbolo MODELO (moneda, enemigo, placa…) → gana el carácter
@@ -900,6 +1071,20 @@
   // Validación (igual que el generador, pero avisando antes de jugar)
   // ------------------------------------------------------------
   function validar() {
+    // ---- FASE 2.18 (§3): MODO MUNDO ----
+    // Reglas del motor de Mundo (js/motor.js): hace falta la salida
+    // (@); el castillo y la princesa son la meta (aviso, no bloqueo).
+    if (esMundo()) {
+      const bloqueoM = [], avisoM = [];
+      if (filas.length < FILAS) bloqueoM.push("hacen falta al menos " + FILAS + " filas (hay " + filas.length + ")");
+      const l0m = filas.length ? filas[0].length : 0;
+      if (filas.some((f) => f.length !== l0m)) avisoM.push("filas de distinta longitud");
+      const tm = filas.map((f) => f.join("")).join("\n");
+      if (tm.indexOf("@") < 0) bloqueoM.push("falta la salida del jugador (@)");
+      if (tm.indexOf("$") < 0) avisoM.push("falta la princesa ($): no se podrá ganar");
+      if (tm.indexOf("C") < 0) avisoM.push("falta el castillo (C): no se podrá ganar");
+      return { bloqueo: bloqueoM, aviso: avisoM };
+    }
     const bloqueo = [], aviso = [];
     if (filas.length < FILAS) bloqueo.push("hacen falta al menos " + FILAS + " filas (hay " + filas.length + ")");
     const l0 = filas.length ? filas[0].length : 0;
@@ -927,23 +1112,33 @@
 
   function actualizarEstado() {
     const v = validar();
-    if (v.bloqueo.length) {
-      // El vacío NO es un error (se puede probar): solo avisa.
-      if (mapaVacioTotal()) {
-        mostrar("ed-estado ed-aviso",
-                "⚠ mapa vacío · se puede probar; falta el inicio (@ y &) y la meta (Z)");
-      } else {
-        mostrar("ed-estado ed-mal", "✖ " + v.bloqueo.join(" · "));
+    // FASE 2.16 (R1): mientras dure el aviso de capa oculta/bloqueada no se
+    // pisa el texto. Si no, el «mouseup» lo cambiaría por «✔ listo» a los
+    // pocos milisegundos y el usuario no llegaría a leer por qué no se pintó.
+    if (!avisoCapa) {
+      if (v.bloqueo.length) {
+        // El vacío NO es un error (se puede probar): solo avisa.
+        if (mapaVacioTotal()) {
+          mostrar("ed-estado ed-aviso", esMundo()
+            ? "⚠ mapa vacío · se puede probar; falta la salida (@) y la meta ($ y C)"
+            : "⚠ mapa vacío · se puede probar; falta el inicio (@ y &) y la meta (Z)");
+        } else {
+          mostrar("ed-estado ed-mal", "✖ " + v.bloqueo.join(" · "));
+        }
       }
+      else if (v.aviso.length) mostrar("ed-estado ed-aviso", "⚠ " + v.aviso.join(" · "));
+      else if (sucio()) mostrar("ed-estado ed-aviso", "✎ cambios sin aplicar · " + cols + "×" + filas.length);
+      else mostrar("ed-estado ed-bien", "✔ listo · " + cols + "×" + filas.length);
     }
-    else if (v.aviso.length) mostrar("ed-estado ed-aviso", "⚠ " + v.aviso.join(" · "));
-    else if (sucio()) mostrar("ed-estado ed-aviso", "✎ cambios sin aplicar · " + cols + "×" + filas.length);
-    else mostrar("ed-estado ed-bien", "✔ listo · " + cols + "×" + filas.length);
 
     // botones de deshacer/rehacer y estadísticas (baratos)
     const bD = document.getElementById("ed-deshacer"), bR = document.getElementById("ed-rehacer");
     if (bD) bD.disabled = !hist || !hist.puedeDeshacer();
     if (bR) bR.disabled = !hist || !hist.puedeRehacer();
+    // FASE 2.16 (R2): «− Quita la última fila» se detiene en el MÍNIMO de 13
+    // que promete la nota del editor (y que exige validar()).
+    const bF = document.getElementById("ed-fila-menos");
+    if (bF) bF.disabled = filas.length <= FILAS;
     refrescarStats();
     programarGuardado();
   }
@@ -954,6 +1149,12 @@
   // Guarda en config (en memoria) el mapa Y su modelo de objetos,
   // para que «▶ Probar» aplique las propiedades del inspector.
   function aplicarConfig() {
+    // FASE 2.18 (§3): un nivel OFICIAL de Mundo jamás se muta.
+    if (esMundo()) {
+      if (esOriginal(niv)) return false;
+      def().mapa = serializar();
+      return true;
+    }
     def().mapa = serializar();
     if (NIV) {
       def().objetos = NIV.clonarObjetos(objetos);
@@ -964,9 +1165,42 @@
       if (cap) def().oscuridad = cap;
       else delete def().oscuridad;
     }
+    return true;
+  }
+
+  // ---- FASE 2.18 (§3): PROBAR un nivel de MUNDO en "Nuestro Mundo" ----
+  // Nunca se escribe en window.NIVELES: si lo que se ve difiere del
+  // oficial, se juega una COPIA con el mapa de la pantalla. Un nivel
+  // propio se guarda y se juega tal cual.
+  function probarMundo() {
+    const v = validar();
+    const vacio = v.bloqueo.length > 0 && mapaVacioTotal();
+    if (v.bloqueo.length && !vacio) { actualizarEstado(); return false; }
+    const mapa = serializar();
+    let defProbar = null;
+    if (esOriginal(niv)) {
+      const d = buscarDef(niv) || {};
+      const igual = Array.isArray(d.mapa) && d.mapa.join("\n") === mapa.join("\n");
+      if (!igual) {
+        defProbar = { id: "copia-" + niv, nombre: (d.nombre || "Nivel") + " (copia de prueba)",
+                      tema: temaMundo(), mapa: mapa.slice() };
+      }
+    } else {
+      aplicarConfig();                       // nivel propio: queda al día en su lista
+      guardarMundoPropios(mundoPropios);
+      const d = buscarDef(niv) || {};
+      defProbar = { id: "propio-" + niv, nombre: d.nombre || ("Nivel " + niv),
+                    tema: temaMundo(), mapa: mapa.slice() };
+    }
+    panel.hidden = true;
+    btnVolver.hidden = false;
+    if (window.APP && window.APP.ir) window.APP.ir("mundo");
+    window.JUEGO.iniciarNivel(niv, defProbar);
+    return true;
   }
 
   function probar() {
+    if (esMundo()) return probarMundo();
     const v = validar();
     // FASE 2.14 (§2): un mapa VACÍO se puede probar (nuevo o sin
     // entradas); con contenido y sin @/& sigue bloqueado de siempre.
@@ -1049,7 +1283,8 @@
     cols = filas.reduce((m, f) => Math.max(m, f.length), 0);
     if (!cols) cols = 40;
     filas.forEach((f) => { while (f.length < cols) f.push("."); });
-    def().mapa = original.slice();          // también se deshace lo aplicado en config
+    // FASE 2.18 (§3): un nivel OFICIAL de Mundo jamás se escribe
+    if (!esMundo() || !esOriginal(niv)) def().mapa = original.slice();   // también se deshace lo aplicado en config
     // FASE 2.11.1: se devuelven los objetos y las capas GUARDADOS del
     // nivel (si el archivo no los traía, la clave desaparece: los 6
     // niveles originales vuelven a quedarse exactamente como estaban).
@@ -1059,13 +1294,15 @@
     else delete def().capas;
     delete def().oscuridad;                 // FASE 2.10.2: la capa vuelve a la del archivo
     if (oscuridadOriginal) def().oscuridad = NIV.copiarOscuridad(oscuridadOriginal);
-    objetos = originalObjetos ? NIV.clonarObjetos(originalObjetos) : NIV.derivarObjetos(filas, null);
+    objetos = esMundo() ? derivarMundo(filas, null)
+             : (originalObjetos ? NIV.clonarObjetos(originalObjetos) : NIV.derivarObjetos(filas, null));
     if (originalCapas) ordenCapas = originalCapas.slice();
-    oscuridad = NIV.normalizarOscuridad(oscuridadOriginal) || null;
+    oscuridad = esMundo() ? null : (NIV.normalizarOscuridad(oscuridadOriginal) || null);
     seleccion = [];
     hist.limpiar();
     ajustarLienzo();
-    refrescarInspector(); refrescarCapas(); refrescarOscuridad();
+    refrescarInspector(); refrescarCapas();
+    if (!esMundo()) refrescarOscuridad();     // FASE 2.18 (§3): en Mundo ese panel está oculto
     avisarBorrador();
     mostrar("ed-estado ed-bien", "↺ revertido al mapa del archivo");
     return true;
@@ -1078,7 +1315,9 @@
   function filaArriba() { hist.ejecutar("fila arriba", () => filas.unshift(filaNueva())); ajustarLienzo(); }
   function filaAbajo() { hist.ejecutar("fila abajo", () => filas.push(filaNueva())); ajustarLienzo(); }
   function quitarFila() {
-    if (filas.length <= 1) return false;
+    // FASE 2.16 (R2): mínimo 13 filas, igual que la nota del editor («+ Fila
+    // arriba / abajo» hace cuevas, mínimo 13) y lo que exige validar().
+    if (filas.length <= FILAS) return false;
     hist.ejecutar("quitar fila", () => filas.pop());
     ajustarLienzo();
     return true;
@@ -1112,6 +1351,12 @@
   function iniciarSeleccion(p, e) {
     const pila = pilaDe(p.c, p.f);
     const obj = pila.length ? pila[pila.length - 1] : null;
+    const mod = !!(e.shiftKey || e.ctrlKey || e.metaKey);   // FASE 2.17
+    // FASE 2.17: con modificador, clic sobre un ya elegido → QUITARLO
+    if (obj && mod && seleccion.some((x) => x.id === obj.id)) {
+      fijarSeleccion(seleccion.filter((x) => x.id !== obj.id));
+      return;
+    }
     if (obj && seleccion.length === 1 && seleccion[0].id === obj.id && pila.length > 1) {
       // clic sobre el elegido de una celda apilada → al soltar, el siguiente
       selModo = "ciclo"; selOrigen = p; moverHasta = p;
@@ -1120,19 +1365,23 @@
     if (obj && seleccion.some((x) => x.id === obj.id)) {
       selModo = "mover"; selOrigen = p; moverHasta = p;      // arrastrar lo ya seleccionado → mover
     } else if (obj) {
-      const extra = e.shiftKey || e.ctrlKey || e.metaKey;
-      fijarSeleccion(extra ? seleccion.concat([obj]) : [obj]);
+      fijarSeleccion(mod ? seleccion.concat([obj]) : [obj]);
       selModo = null;
     } else {
-      if (!e.shiftKey && seleccion.length) fijarSeleccion([]);
+      if (!mod && seleccion.length) fijarSeleccion([]);
       selModo = "marquesina"; clicLimpio = true;
       marquesina = { c1: p.c, f1: p.f, c2: p.c, f2: p.f };
+      marquesinaModo = (e.ctrlKey || e.metaKey) ? "quit" : (e.shiftKey ? "add" : "new");
       pedirPintar();
     }
   }
 
-  function moverSeleccion(p) {
+  function moverSeleccion(p, e) {
     if (selModo === "marquesina" && marquesina) {
+      if (e) {                                   // FASE 2.17: el modificador decide sumar/quitar
+        const m = (e.ctrlKey || e.metaKey) ? "quit" : (e.shiftKey ? "add" : "new");
+        if (m !== marquesinaModo) { marquesinaModo = m; pedirPintar(); }
+      }
       if (marquesina.c2 !== p.c || marquesina.f2 !== p.f) {
         clicLimpio = false;
         marquesina.c2 = p.c; marquesina.f2 = p.f;
@@ -1149,7 +1398,7 @@
     }
   }
 
-  function finalizarSeleccion(p) {
+  function finalizarSeleccion(p, e) {
     if (selModo === "ciclo") {                        // FASE 2.9: clic sin arrastrar
       const pila = pilaDe(selOrigen.c, selOrigen.f);
       const sig = siguienteEn(pila, seleccion[0]);
@@ -1161,9 +1410,20 @@
     if (selModo === "marquesina" && marquesina) {
       if (!clicLimpio) {
         const elegidos = HERR.seleccionarRect(objetos, marquesina.c1, marquesina.f1, p.c, p.f);
-        fijarSeleccion(elegidos);
+        // FASE 2.17: Shift AÑADE al actual, Ctrl/Meta QUITA; sin modificador, reemplaza
+        const modo = e ? ((e.ctrlKey || e.metaKey) ? "quit" : (e.shiftKey ? "add" : "new"))
+          : (marquesinaModo || "new");
+        if (modo === "quit") {
+          const fuera = new Set(elegidos.map((o) => o.id));
+          fijarSeleccion(seleccion.filter((o) => !fuera.has(o.id)));
+        } else if (modo === "add") {
+          const ya = new Set(seleccion.map((o) => o.id));
+          fijarSeleccion(seleccion.concat(elegidos.filter((o) => !ya.has(o.id))));
+        } else {
+          fijarSeleccion(elegidos);
+        }
       }
-      marquesina = null; selModo = null;
+      marquesina = null; marquesinaModo = null; selModo = null;
       pedirPintar();
       return;
     }
@@ -1191,6 +1451,14 @@
     if (!o) return false;
     nc = Math.max(0, Math.min(cols - 1, Math.round(Number(nc))));
     nf = Math.max(0, Math.min(filas.length - 1, Math.round(Number(nf))));
+    // FASE 2.18 (§3): en Mundo cada celda es UN bloque: si está ocupada
+    // por otro, no se mueve (así nunca se pierde un bloque al apilar).
+    if (esMundo() && (nc !== o.col || nf !== o.fila) &&
+        (filas[nf][nc] || ".") !== "." && (filas[nf][nc] || ".") !== o.simbolo) {
+      mostrar("ed-estado ed-aviso", "✖ esa celda está ocupada: en Mundo cada celda es un solo bloque");
+      refrescarInspector();
+      return false;
+    }
     const antes = hist.cuantos();
     hist.ejecutar("mover objeto", () => HERR.moverObjeto(filas, objetos, o, nc, nf));
     if (hist.cuantos() === antes) {
@@ -1250,17 +1518,152 @@
       : { c: Math.floor(cols / 2), f: Math.floor(filas.length / 2) };
     const antes = hist.cuantos();
     let puestos = [];
+    let sinCapa = 0;                                   // FASE 2.17: capa oculta/bloqueada
     hist.ejecutar("pegar objetos", () => {
-      puestos = HERR.pegarObjetos(filas, objetos, portapapeles, destino.c, destino.f);
+      puestos = HERR.pegarObjetos(filas, objetos, portapapeles, destino.c, destino.f,
+        (nc, nf, o) => {
+          const ok = capaPermite(nc, nf, o.simbolo) &&
+                     // FASE 2.18 (§3): en Mundo no hay apilado: solo celda
+                     // libre, y solo símbolos del juego de Mundo
+                     (!esMundo() || ((filas[nf][nc] || ".") === "." && SIMS_MUNDO.has(o.simbolo)));
+          if (!ok) sinCapa++;
+          return ok;
+        });
     });
     if (!puestos.length) {
-      mostrar("ed-estado ed-aviso", "✖ no hay hueco libre ahí (prueba en otra celda)");
+      mostrar("ed-estado ed-aviso", sinCapa
+        ? (esMundo()
+            ? "✖ no se puede pegar: esas celdas están ocupadas (en Mundo cada celda es un bloque)"
+            : "✖ no se puede pegar: la capa de esos objetos está oculta o bloqueada")
+        : "✖ no hay hueco libre ahí (prueba en otra celda)");
       return false;
     }
     seleccion = puestos;
     sincronizar();
     baseSucia = true; refrescarInspector(); pintarLienzo(); actualizarEstado();
-    mostrar("ed-estado ed-bien", "📋 pegados " + puestos.length + " objeto(s)");
+    mostrar("ed-estado ed-bien", "📋 pegados " + puestos.length + " objeto(s)" +
+      (sinCapa ? " · " + sinCapa + " omitidos (capa oculta o bloqueada)" : ""));
+    return true;
+  }
+
+  // ------------------------------------------------------------
+  // FASE 2.17: VOLTEAR la selección (espejo horizontal o vertical)
+  // ------------------------------------------------------------
+  // Espejo de las celdas dentro del rectángulo del grupo + la
+  // propiedad `dir` cuando el objeto es compatible (impul: 0↔2 y
+  // 1↔3; cinta: -1↔1 solo en horizontal). Si el destino ya tiene
+  // a alguien que NO se mueve, el objeto queda APILADO encima
+  // (regla FASE 2.9) y se avisa. Todo en UNA acción de deshacer.
+  const VOLTEO_DIR = {
+    impul: { h: (v) => (v === 1 ? 3 : v === 3 ? 1 : v),
+             v: (v) => (v === 0 ? 2 : v === 2 ? 0 : v) },
+    cinta: { h: (v) => (v === -1 ? 1 : v === 1 ? -1 : v), v: null }
+  };
+
+  function voltearSeleccion(sentido) {
+    if (!seleccion.length) {
+      mostrar("ed-estado ed-aviso", "✋ selección vacía: elige objetos antes de voltear");
+      return false;
+    }
+    const h = sentido !== "v";
+    let cMin = Infinity, cMax = -Infinity, fMin = Infinity, fMax = -Infinity;
+    for (const o of seleccion) {
+      if (o.col < cMin) cMin = o.col;
+      if (o.col > cMax) cMax = o.col;
+      if (o.fila < fMin) fMin = o.fila;
+      if (o.fila > fMax) fMax = o.fila;
+    }
+    const elegidos = new Set(seleccion.map((o) => o.id));
+    // ---- FASE 2.18 (§3): MODO MUNDO ----
+    // Cada celda es UN bloque (no hay apilado), así que el espejo se
+    // calcula sobre una copia del mapa: se vacían las celdas del grupo
+    // y se reescriben en su sitio reflejado. Si un destino está ocupado
+    // por algo que NO está seleccionado, ese bloque no se mueve.
+    if (esMundo()) {
+      // celdas que NO pertenecen a la selección: no se pueden pisar
+      const mias = new Set(seleccion.map((o) => o.col + "," + o.fila));
+      const ajenas = new Set();
+      objetos.forEach((o) => {
+        const k = o.col + "," + o.fila;
+        if (!mias.has(k)) ajenas.add(k);
+      });
+      const destino = (o) => ({ c: h ? cMin + cMax - o.col : o.col,
+                                f: h ? o.fila : fMin + fMax - o.fila });
+      const cabe = (p) => p.f >= 0 && p.f < filas.length && p.c >= 0 && p.c < cols &&
+                          !ajenas.has(p.c + "," + p.f);
+      // Se queda quien no cabe (fuera del mapa o celda ajena) o a quien
+      // se le cruzaría el destino con un compañero que también se queda.
+      // Se itera hasta que nadie más cambia de idea.
+      const queda = new Set();
+      seleccion.forEach((o) => { const p = destino(o); if (!cabe(p)) queda.add(o); });
+      let hay = true;
+      while (hay) {
+        hay = false;
+        for (const o of seleccion) {
+          if (queda.has(o)) continue;
+          const p = destino(o);
+          if (seleccion.some((x) => x !== o && queda.has(x) && x.col === p.c && x.fila === p.f)) {
+            queda.add(o); hay = true;
+          }
+        }
+      }
+      const antesM = hist.cuantos();
+      let quietos = 0;
+      hist.ejecutar("voltear " + (h ? "horizontal" : "vertical"), () => {
+        const tmp = filas.map((f) => f.slice());
+        seleccion.forEach((o) => { tmp[o.fila][o.col] = "."; });
+        seleccion.forEach((o) => {
+          const p = destino(o);
+          if (queda.has(o)) { tmp[o.fila][o.col] = o.simbolo; return; }   // se queda donde estaba
+          tmp[p.f][p.c] = o.simbolo;
+          o.col = p.c; o.fila = p.f;
+        });
+        filas = tmp;
+        quietos = queda.size;
+      });
+      if (hist.cuantos() === antesM) {
+        mostrar("ed-estado ed-aviso", "↔ nada que voltear ahí");
+        return false;
+      }
+      sincronizar();
+      baseSucia = true; refrescarInspector(); pintarLienzo(); actualizarEstado();
+      mostrar("ed-estado ed-bien",
+        (h ? "↔" : "↕") + " grupo volteado en " + (h ? "horizontal" : "vertical") +
+        (quietos ? " · " + quietos + " celda(s) ocupadas: esos bloques se quedan donde estaban" : ""));
+      return true;
+    }
+    const antes = hist.cuantos();
+    let choques = 0, dirs = 0;
+    hist.ejecutar("voltear " + (h ? "horizontal" : "vertical"), () => {
+      // 1) la dirección no depende de la posición: se voltea primero
+      for (const o of seleccion) {
+        const fn = VOLTEO_DIR[o.tipo] && VOLTEO_DIR[o.tipo][h ? "h" : "v"];
+        if (!fn || !o.propiedades) continue;
+        const v = NIV.valorProp(o, "dir");
+        const nv = fn(v);
+        if (nv !== v) { o.propiedades.dir = nv; dirs++; }
+      }
+      // 2) espejo de celdas: la base del grupo se mueve primero para
+      //    conservar su sitio en la pila del destino
+      const movidos = seleccion.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
+      for (const o of movidos) {
+        const nc = h ? cMin + cMax - o.col : o.col;
+        const nf = h ? o.fila : fMin + fMax - o.fila;
+        const ajenos = objetos.some((x) => x.col === nc && x.fila === nf && !elegidos.has(x.id));
+        if (ajenos) choques++;
+        HERR.moverObjeto(filas, objetos, o, nc, nf);
+      }
+    });
+    if (hist.cuantos() === antes) {
+      mostrar("ed-estado ed-aviso", "↔ nada que voltear ahí");
+      return false;
+    }
+    sincronizar();
+    baseSucia = true; refrescarInspector(); pintarLienzo(); actualizarEstado();
+    mostrar("ed-estado ed-bien",
+      (h ? "↔" : "↕") + " grupo volteado en " + (h ? "horizontal" : "vertical") +
+      (dirs ? " · dir de " + dirs + " invertida" : "") +
+      (choques ? " · " + choques + " chocaban: se han apilado ENCIMA (ordena a mano si quieres)" : ""));
     return true;
   }
 
@@ -1339,12 +1742,21 @@
   }
 
   function refrescarInspector() {
-    refrescarCatalogo();                          // FASE 2.12.3: props avanzadas
+    if (!esMundo()) refrescarCatalogo();           // FASE 2.12.3: props avanzadas
     const caja = document.getElementById("ed-inspector");
     if (!caja || !NIV) return;
     ultimosObjs = objetos.length;            // deja constancia de lo que
     ultimosSel = seleccion.length;           // queda reflejado en el panel
     if (!seleccion.length) {
+      // FASE 2.18 (§3): en Mundo no hay puzles ni capas: resumen directo
+      if (esMundo()) {
+        caja.innerHTML =
+          '<p class="ed-mini">Ningún objeto seleccionado. Elige la herramienta <b>Selección</b> (V) y haz clic ' +
+          "sobre un bloque, una moneda, un enemigo, la princesa…</p>" +
+          '<p class="ed-mini">Nivel: <b>' + cols + "×" + filas.length + "</b> · bloques en el mapa: <b>" +
+          objetos.length + "</b></p>";
+        return;
+      }
       const est = NIV.estadisticas(nivel());
       caja.innerHTML =
         '<p class="ed-mini">Ningún objeto seleccionado. Elige la herramienta <b>Selección</b> (V) y haz clic ' +
@@ -1365,7 +1777,8 @@
         "</b> objetos seleccionados. El inspector edita el primero; mover/duplicar/borrar actúan sobre todos.</p>";
     }
     h += '<div class="ed-campo2"><label>ID</label><span class="ed-ins-id">' + o.id + "</span></div>";
-    h += '<div class="ed-campo2"><label>Tipo</label><span class="ed-fijo">' + NIV.nombreDe(o) + "</span></div>";
+    h += '<div class="ed-campo2"><label>Tipo</label><span class="ed-fijo">' +
+      (esMundo() ? "Bloque de Mundo" : NIV.nombreDe(o)) + "</span></div>";
     h += '<div class="ed-campo2"><label>Símbolo</label><span class="ed-fijo">' + o.simbolo + "</span></div>";
     // ---- FASE 2.9: ORDEN VISUAL (solo dibujo; nada de física) ----
     const pila = NIV.pilaEn(nivel(), o.col, o.fila);
@@ -1376,7 +1789,7 @@
     h += '<div class="ed-campo2"><label>Orden</label><span class="ed-fijo">' +
       (iOrd < 0 ? "—" : (iOrd + 1) + "/" + nPila + " · " + sitio) + "</span></div>";
     h += '<div class="ed-campo2"><label>Capa</label><span class="ed-fijo">' +
-      (NIV.capaDe(o.simbolo) || "—") + "</span></div>";
+      (esMundo() ? "mundo" : (NIV.capaDe(o.simbolo) || "—")) + "</span></div>";
     h += '<div class="ed-campo2"><label>Columna</label><input type="number" id="ed-ins-col" min="0" max="' +
       (cols - 1) + '" value="' + o.col + '"></div>';
     h += '<div class="ed-campo2"><label>Fila</label><input type="number" id="ed-ins-fila" min="0" max="' +
@@ -1399,7 +1812,7 @@
           '" value="' + v + '" title="Se aplica al probar el nivel"></div>';
       }
     });
-    const con = NIV.conexionesDe(nivel(), o);
+    const con = esMundo() ? null : NIV.conexionesDe(nivel(), o);   // FASE 2.18 (§3): Mundo no tiene circuitos
     if (con) {
       h += '<p class="ed-mini">Circuito ' + con.circuito + ": <b>" + con.placas.length + "</b> placa(s) → <b>" +
         con.compuertas.length + "</b> compuerta(s) y <b>" + con.puertas.length + "</b> puerta(s)</p>";
@@ -1413,8 +1826,10 @@
         '<button type="button" class="ed-btn" data-ord="frente" title="Traer al frente de la pila">⇥ Frente</button>' +
         "</div>";
     }
-    h += '<p class="ed-mini">El orden es SOLO visual: no cambia la colisión, ' +
-      "la recogida ni las propiedades (ocultar una moneda no la borra ni la desactiva).</p>";
+    if (!esMundo()) {
+      h += '<p class="ed-mini">El orden es SOLO visual: no cambia la colisión, ' +
+        "la recogida ni las propiedades (ocultar una moneda no la borra ni la desactiva).</p>";
+    }
     if (t.info) { const i = t.info(o); if (i) h += '<p class="ed-mini">' + i + "</p>"; }
     if ((t.props || []).length) {
       h += '<p class="ed-mini">Las propiedades se guardan con el proyecto y el motor las aplica al probar.</p>';
@@ -1478,9 +1893,13 @@
         (e.extras ? " · superpuestos: <b>" + e.extras + "</b>" : "") + "</div>" +
       "<div>Coleccionables: <b>" + e.coleccionables + "</b> · enemigos: <b>" + e.enemigos +
         "</b> · mecanismos: <b>" + e.mecanismos + "</b></div>" +
-      "<div>Proyecto <b>" + (nombreProyecto || "(sin nombre)") + "</b> — " +
-        (exportado ? "guardado ✓" : "sin exportar") + "</div>" +
-      "<div>Borrador de este nivel: " + (GUARD && GUARD.leerBorrador(niv) ? "hay ✓" : "—") + "</div>";
+      (esMundo()
+        ? "<div>Nivel <b>" + niv + "</b> — " +
+            (esOriginal(niv) ? "oficial (solo lectura: guardar crea una copia)" : "propio ✓") + "</div>" +
+          "<div>Borrador de este nivel: — (los borradores son del Bosque)</div>"
+        : "<div>Proyecto <b>" + (nombreProyecto || "(sin nombre)") + "</b> — " +
+            (exportado ? "guardado ✓" : "sin exportar") + "</div>" +
+          "<div>Borrador de este nivel: " + (GUARD && GUARD.leerBorrador(niv) ? "hay ✓" : "—") + "</div>");
     refrescarSistemas();                       // FASE 2.9: panel de los 7 sistemas
   }
 
@@ -1547,6 +1966,9 @@
   // · El documento en curso se recoge al salir («docs») y se
   //   restaura al volver, además de guardarse en localStorage.
   const docs = new Map();                 // n → documento pendiente de ese nivel
+  // FASE 2.18 (§3): las claves llevan el MODO, así un nivel 1 del
+  // Bosque y un nivel 1 de Mundo nunca comparten documento.
+  function docKey(n) { return modo + ":" + n; }
 
   function snapDoc() {
     return { m: serializar(), o: NIV.clonarObjetos(objetos),
@@ -1554,24 +1976,37 @@
   }
 
   function siguienteN() {
-    let m = 6;
-    (CFG.bosque.niveles || []).forEach((x) => { m = Math.max(m, Number(x.n) || 0); });
+    // FASE 2.18 (§3): en Mundo los oficiales ocupan 0..2 (nunca se
+    // reutilizan sus números) y los propios siguen a partir de 3.
+    let m = esMundo() ? (oficialesMundo().length - 1) : 6;
+    if (!esMundo()) (CFG.bosque.niveles || []).forEach((x) => { m = Math.max(m, Number(x.n) || 0); });
     leerPropios().forEach((x) => { m = Math.max(m, Number(x.n) || 0); });
     return m + 1;
   }
 
   // La lista COMPLETA de niveles para el selector y el panel
   function listaNiveles() {
-    const out = [{ n: 0, nombre: CFG.bosque.escenaPrueba ? (CFG.bosque.escenaPrueba.nombre || "Escena de prueba") : "Escena de prueba",
+    if (esMundo()) {
+      const out = oficialesMundo().map((x, i) =>
+        ({ n: i, nombre: x.nombre || ("Nivel " + (i + 1)), original: true, tema: x.tema }));
+      mundoPropios.forEach((x) =>
+        out.push({ n: Number(x.n), nombre: x.nombre || ("Nivel " + x.n), original: false, tema: x.tema }));
+      return out.sort((a, b) => a.n - b.n);
+    }
+    const out2 = [{ n: 0, nombre: CFG.bosque.escenaPrueba ? (CFG.bosque.escenaPrueba.nombre || "Escena de prueba") : "Escena de prueba",
                    original: true }];
     (CFG.bosque.niveles || []).forEach((x) =>
-      out.push({ n: x.n, nombre: x.nombre || ("Nivel " + x.n), original: true, tema: x.tema, jefe: !!x.jefe }));
+      out2.push({ n: x.n, nombre: x.nombre || ("Nivel " + x.n), original: true, tema: x.tema, jefe: !!x.jefe }));
     leerPropios().forEach((x) =>
-      out.push({ n: x.n, nombre: x.nombre || ("Nivel " + x.n), original: false, tema: x.tema, jefe: !!x.jefe }));
-    return out.sort((a, b) => a.n - b.n);
+      out2.push({ n: x.n, nombre: x.nombre || ("Nivel " + x.n), original: false, tema: x.tema, jefe: !!x.jefe }));
+    return out2.sort((a, b) => a.n - b.n);
   }
 
   function etiquetaNivel(x) {
+    // FASE 2.18 (§3): en Mundo no hay escena 0 ni jefes: solo oficial/propio
+    if (esMundo()) {
+      return (x.original ? "Nivel " + x.n + " — " : "＋ Nivel " + x.n + " — ") + x.nombre;
+    }
     if (x.n === 0) return "🧪 " + x.nombre;
     const pre = x.jefe ? "★ Nivel " + x.n + " — " : (x.original ? "Nivel " + x.n + " — " : "＋ Nivel " + x.n + " — ");
     return pre + x.nombre;
@@ -1583,10 +2018,10 @@
     if (!isFinite(n)) return false;
     if (n === niv) { if (selNiv) selNiv.value = String(niv); return true; }
     sincronizarNivelPropio();                 // el nivel propio queda al día al salir
-    docs.set(niv, snapDoc());                    // guardado independiente por nivel
+    docs.set(docKey(niv), snapDoc());         // guardado independiente por nivel
     niv = n;
     if (selNiv) selNiv.value = String(niv);
-    cargar(docs.get(niv) || null);
+    cargar(docs.get(docKey(niv)) || null);
     refrescarListaNiveles();
     return true;
   }
@@ -1598,14 +2033,20 @@
     const d = buscarDef(niv);
     if (!d) return false;
     d.mapa = serializar();
-    d.objetos = NIV.clonarObjetos(objetos);
-    d.capas = ordenCapas.slice();
-    const cap = capaActiva();
-    if (cap) d.oscuridad = cap; else delete d.oscuridad;
-    if (niv > 6) guardarNiveles();
+    // FASE 2.18 (§3): los niveles de Mundo guardan SOLO su mapa
+    // (capas, objetos y oscuridad son del Bosque).
+    if (!esMundo()) {
+      d.objetos = NIV.clonarObjetos(objetos);
+      d.capas = ordenCapas.slice();
+      const cap = capaActiva();
+      if (cap) d.oscuridad = cap; else delete d.oscuridad;
+    }
+    if (!esOriginal(niv)) guardarNiveles();
     return true;
   }
   function guardarNiveles() {
+    // FASE 2.18 (§3): los niveles propios de Mundo viven en SU clave
+    if (esMundo()) { guardarMundoPropios(mundoPropios); return; }
     if (GUARD) GUARD.guardarNivelesUsuario(leerPropios());
   }
 
@@ -1621,7 +2062,7 @@
     const nm = String(nombre == null ? "" : nombre).trim() || ("Nivel " + n);
     listaPropia().push({ n: n, nombre: nm, tema: "", mapa: mapaVacio() });
     guardarNiveles();
-    docs.delete(n);
+    docs.delete(docKey(n));
     refrescarListaNiveles();
     irANivel(n);
     mostrar("ed-estado ed-bien", "＋ nivel «" + nm + "» creado (Nivel " + n + ") · " + cols + "×" + filas.length);
@@ -1637,7 +2078,7 @@
                mapa: serializar(), objetos: NIV.clonarObjetos(objetos),
                capas: ordenCapas.slice(), oscuridad: capaActiva() };
     }
-    const s = docs.get(n);
+    const s = docs.get(docKey(n));
     if (s && d) {
       return { nombre: d.nombre, tema: d.tema, jefe: d.jefe,
                mapa: s.m.slice(), objetos: NIV.clonarObjetos(s.o),
@@ -1661,13 +2102,14 @@
                ("Copia de " + (src.nombre || ("nivel " + orig)));
     const lvl = { n: n, nombre: nm, mapa: src.mapa.slice() };
     if (src.tema) lvl.tema = src.tema;
-    if (src.jefe) lvl.jefe = true;
-    if (src.objetos && src.objetos.length) lvl.objetos = NIV.clonarObjetos(src.objetos);
-    if (src.capas) lvl.capas = src.capas.slice();
-    if (src.oscuridad) lvl.oscuridad = NIV.copiarOscuridad(src.oscuridad);
+    if (src.jefe && !esMundo()) lvl.jefe = true;
+    // FASE 2.18 (§3): un nivel de Mundo guarda SOLO mapa, nombre y tema
+    if (!esMundo() && src.objetos && src.objetos.length) lvl.objetos = NIV.clonarObjetos(src.objetos);
+    if (!esMundo() && src.capas) lvl.capas = src.capas.slice();
+    if (!esMundo() && src.oscuridad) lvl.oscuridad = NIV.copiarOscuridad(src.oscuridad);
     listaPropia().push(lvl);
     guardarNiveles();
-    docs.delete(n);
+    docs.delete(docKey(n));
     refrescarListaNiveles();
     irANivel(n);
     mostrar("ed-estado ed-bien", "⧉ nivel " + orig + " duplicado → Nivel " + n + " «" + nm + "»");
@@ -1682,7 +2124,7 @@
     const nm = String(nombre == null ? "" : nombre).trim();
     if (!d || !nm) return false;
     d.nombre = nm.slice(0, 60);
-    if (n > 6) guardarNiveles();
+    if (!esOriginal(n)) guardarNiveles();      // FASE 2.18: vale también para los propios de Mundo
     refrescarListaNiveles();
     mostrar("ed-estado ed-bien", "✎ nivel " + n + " renombrado a «" + d.nombre + "»");
     return true;
@@ -1697,11 +2139,11 @@
     if (i < 0) return false;
     lista.splice(i, 1);
     guardarNiveles();
-    docs.delete(n);
-    if (GUARD) GUARD.borrarBorrador(n);
+    docs.delete(docKey(n));
+    if (!esMundo() && GUARD) GUARD.borrarBorrador(n);     // FASE 2.18: los borradores son del Bosque
     if (niv === n) {
-      niv = 1;
-      if (selNiv) selNiv.value = "1";
+      niv = esMundo() ? 0 : 1;
+      if (selNiv) selNiv.value = String(niv);
       cargar(null);
     }
     refrescarListaNiveles();
@@ -1733,7 +2175,8 @@
       nom.dataset.n = String(x.n);
       nom.disabled = x.original;
       nom.title = x.original
-        ? "Los niveles oficiales (0-6) no se pueden renombrar"
+        ? (esMundo() ? "Los niveles oficiales de Mundo no se pueden renombrar"
+                     : "Los niveles oficiales (0-6) no se pueden renombrar")
         : "Nombre del nivel " + x.n + " (pulsa Intro para guardar)";
       nom.addEventListener("change", () => { renombrarNivel(Number(nom.dataset.n), nom.value); });
       fila.appendChild(num); fila.appendChild(nom);
@@ -1762,8 +2205,73 @@
     const cuantos = document.getElementById("ed-niv-cuenta");
     if (cuantos) {
       const np = leerPropios().length;
-      cuantos.textContent = (6 + 1) + " oficiales · " + np + " propios";
+      cuantos.textContent = (esMundo() ? oficialesMundo().length : (6 + 1)) + " oficiales · " + np + " propios";
     }
+  }
+
+  // ------------------------------------------------------------
+  // FASE 2.18 (§3) — UN SOLO EDITOR PARA DOS JUEGOS
+  // ------------------------------------------------------------
+  // «Bosque» (por defecto, tal siempre) y «Nuestro Mundo». El
+  // cambio es del TODO reversible: cada modo guarda sus documentos
+  // aparte (docKey) y al volver el Bosque queda idéntico a como se
+  // dejó. Los 3 niveles oficiales de Mundo solo se LEEN.
+  const ultimosN = { bosque: 1, mundo: 0 };   // último nivel visitado en cada modo
+
+  // Muestra/oculta lo que SOLO existe en el Bosque (catálogo, capas,
+  // oscuridad, sistemas y el proyecto JSON). Niveles, Inspector,
+  // Estadísticas y el lienzo son de los dos modos.
+  function aplicarModoUI() {
+    const m = esMundo();
+    const oculta = (ids, si) => ids.forEach((id) => {
+      const e = document.getElementById(id);
+      if (e) e.hidden = si;
+    });
+    oculta(["ed-h3-cat", "ed-cat", "ed-h3-osc", "ed-oscuridad",
+            "ed-h3-capas", "ed-capas", "ed-h3-sistemas", "ed-sistemas",
+            "ed-h3-proy", "ed-proy-salida", "ed-proy-acciones",
+            "ed-export", "ed-import", "ed-config"], m);
+    const g = document.getElementById("ed-guardar");
+    if (g) {
+      g.title = m ? "Guardar el NIVEL en este navegador (los oficiales se protegen creando una copia)"
+                  : "Guardar el proyecto con nombre en este navegador";
+      g.textContent = m ? "⤓ Guardar nivel" : "⤓ Guardar";
+    }
+    if (selJuego) selJuego.value = m ? "mundo" : "bosque";
+  }
+
+  function cambiarJuego(m) {
+    m = (m === "mundo") ? "mundo" : "bosque";
+    if (m === modo) { if (selJuego) selJuego.value = modo; return; }
+    // 1) el documento en curso se guarda EN SU MODO (nada se pierde)
+    sincronizarNivelPropio();
+    docs.set(docKey(niv), snapDoc());
+    ultimosN[modo] = niv;
+    // 2) se cambia de juego
+    modo = m;
+    niv = ultimosN[m] || 0;
+    if (!esMundo() && !niv) niv = 1;
+    hist.limpiar();
+    portapapeles = [];                    // los símbolos no cruzan de juego
+    marquesina = null; selModo = null; geom = null; avisoCapa = false;
+    if (esMundo()) { selBosque = sel; sel = "@"; }       // atajo útil en Mundo
+    else sel = selBosque || "#";
+    const he = HERRAMIENTAS.find((x) => x.id === herramienta);
+    if (esMundo() && he && he.osc) fijarHerramienta("pincel");
+    aplicarModoUI();
+    pintarPaleta();
+    marcarPaleta();
+    refrescarListaNiveles();
+    if (selNiv) selNiv.value = String(niv);
+    cargar(null);
+    aplicarModoUI();                          // (tras cargar: nada lo reabre)
+    avisarBorrador();
+    refrescarStats();
+    actualizarEstado();
+    mostrar("ed-estado ed-bien", esMundo()
+      ? "🎮 modo Mundo · «Nuestro Mundo» (los 3 oficiales son de solo lectura)"
+      : "🌳 modo Bosque · todo como siempre");
+    pedirPintar();
   }
 
   // Acciones del panel de niveles (delegación de clics)
@@ -1782,6 +2290,15 @@
   // sin diálogos que bloqueen. Si cierras la pestaña, al volver
   // está el borrador y se ofrece «Recuperar / Descartar».
   function programarGuardado() {
+    // FASE 2.18 (§3): en Mundo no hay borradores de proyecto (son del
+    // Bosque); lo que se guarda solo es el NIVEL PROPIO, y los oficiales
+    // nunca se escriben.
+    if (esMundo()) {
+      if (!autoGuardar || !sucio()) return;
+      clearTimeout(borradorT);
+      borradorT = setTimeout(() => { sincronizarNivelPropio(); }, 700);
+      return;
+    }
     if (!autoGuardar || !GUARD || !sucio()) return;
     clearTimeout(borradorT);
     borradorT = setTimeout(guardarBorrador, 700);
@@ -1789,6 +2306,8 @@
 
   function guardarBorrador() {
     clearTimeout(borradorT);
+    // FASE 2.18 (§3): en Mundo «guardar» = guardar el nivel propio
+    if (esMundo()) { sincronizarNivelPropio(); return false; }
     if (!GUARD || !autoGuardar || !sucio()) return false;
     sincronizarNivelPropio();                   // FASE 2.11.1: nivel propio al día
     return GUARD.guardarBorrador(niv, {
@@ -1802,7 +2321,9 @@
 
   function avisarBorrador() {
     const caja = document.getElementById("ed-borrador");
-    if (!caja || !GUARD) return;
+    if (!caja) return;
+    if (esMundo()) { caja.hidden = true; return; }     // FASE 2.18: los borradores son del Bosque
+    if (!GUARD) return;
     const b = GUARD.leerBorrador(niv);
     const actual = serializar().join("\n");
     let distinto = !!(b && Array.isArray(b.mapa) && b.mapa.join("\n") !== actual);
@@ -1825,6 +2346,7 @@
   }
 
   function recuperarBorrador() {
+    if (esMundo()) return false;               // FASE 2.18: sin borradores en Mundo
     const b = GUARD && GUARD.leerBorrador(niv);
     if (!b || !Array.isArray(b.mapa) || b.mapa.length < 1) return false;
     hist.ejecutar("recuperar borrador", () => {
@@ -1851,6 +2373,7 @@
   }
 
   function descartarBorrador() {
+    if (esMundo()) return false;               // FASE 2.18: sin borradores en Mundo
     if (GUARD) GUARD.borrarBorrador(niv);
     avisarBorrador();
     refrescarStats();
@@ -1870,7 +2393,40 @@
     return out;
   }
 
+  // ---- FASE 2.18 (§3): el botón «💾 Guardar» en MODO MUNDO ----
+  // Guarda el NIVEL, no un proyecto del Bosque. Si lo que hay es un
+  // nivel OFICIAL, se crea una copia propia (el oficial no se toca)
+  // y a partir de ahí se sigue editando la copia.
+  function guardarMundoNivel() {
+    if (esOriginal(niv)) {
+      if (!sucio()) {
+        mostrar("ed-estado ed-bien", "✔ nivel oficial sin cambios: no se modifica nada");
+        return true;
+      }
+      const d = buscarDef(niv) || {};
+      const n = siguienteN();
+      const nm = String((d.nombre || ("Nivel " + n)) + " (copia)").slice(0, 60);
+      listaPropia().push({ n: n, nombre: nm, tema: temaMundo(), mapa: serializar().slice() });
+      guardarMundoPropios(mundoPropios);
+      docs.delete(docKey(n));
+      refrescarListaNiveles();
+      irANivel(n);
+      mostrar("ed-estado ed-bien", "💾 el nivel oficial está protegido: se ha creado la copia «" +
+              nm + "» (Nivel " + n + ") y se edita ahora");
+      return true;
+    }
+    if (!sincronizarNivelPropio()) {
+      mostrar("ed-estado ed-mal", "✖ no se pudo guardar ese nivel");
+      return false;
+    }
+    guardarMundoPropios(mundoPropios);
+    refrescarStats();
+    mostrar("ed-estado ed-bien", "💾 nivel guardado en este navegador · " + cols + "×" + filas.length);
+    return true;
+  }
+
   function guardarProyecto() {
+    if (esMundo()) return guardarMundoNivel();  // FASE 2.18 (§3)
     if (!GUARD) return false;
     if (!String(nombreProyecto || "").trim()) {
       mostrar("ed-estado ed-mal", "✖ ponle un nombre al proyecto (arriba, a la izquierda)");
@@ -3124,6 +3680,12 @@
       // ---------- barra superior ----------
       '<div class="ed-barra">' +
       '  <span class="ed-tit">EDITOR DE NIVELES 2.0</span>' +
+      // ---- FASE 2.18 (§3): el MISMO editor para los DOS juegos ----
+      '  <label class="ed-campo" id="ed-juego-campo" title="Qué juego se edita (el editor es siempre el mismo)">' +
+      'Juego <select id="ed-juego">' +
+      '<option value="bosque">Bosque</option>' +
+      '<option value="mundo">Nuestro Mundo</option>' +
+      "</select></label>" +
       '  <button type="button" id="ed-toggle-izq" class="ed-btn ed-solo-mini" title="Mostrar la paleta">☰</button>' +
       '  <input type="text" id="ed-nombre" class="ed-inp" value="Mi nivel" title="Nombre del proyecto">' +
       '  <label class="ed-campo">Nivel <select id="ed-nivel"></select></label>' +
@@ -3205,8 +3767,13 @@
       '    <button type="button" id="ed-ins-duplicar" class="ed-btn">＋ Duplicar</button>' +
       '    <button type="button" id="ed-ins-borrar" class="ed-btn ed-peligro">✖ Borrar</button>' +
       "  </div>" +
+      // ---- FASE 2.17: voltear la selección (grupo) ----
+      '  <div class="ed-fila-btn">' +
+      '    <button type="button" id="ed-voltear-h" class="ed-btn" title="Voltear la selección en horizontal (tecla X)">⇋ Voltear H</button>' +
+      '    <button type="button" id="ed-voltear-v" class="ed-btn" title="Voltear la selección en vertical (tecla Y)">⇅ Voltear V</button>' +
+      "  </div>" +
       // ---- FASE 2.12.2/2.12.3/2.15: CATÁLOGO (4 secciones) ----
-      '  <h3>Catálogo <span id="ed-cat-cuenta" class="ed-mini"></span></h3>' +
+      '  <h3 id="ed-h3-cat">Catálogo <span id="ed-cat-cuenta" class="ed-mini"></span></h3>' +
       '  <div id="ed-cat">' +
       '    <div class="ed-cat-tabs">' +
       '      <button type="button" class="ed-btn on" data-cat-tab="bloques">Bloques</button>' +
@@ -3252,7 +3819,7 @@
       '      <div id="ed-catel-det" class="ed-cat-det">Elige un elemento para ver a quién pertenece (jefe o enemigo) y su vista previa. Ninguno es un bloque: se generan en partida.</div>' +
       "    </div>" +
       "  </div>" +
-      '  <h3>Oscuridad (capa 2)</h3>' +
+      '  <h3 id="ed-h3-osc">Oscuridad (capa 2)</h3>' +
       '  <div id="ed-oscuridad">' +
       '    <div class="ed-herr" id="ed-herr-osc" role="toolbar" aria-label="Herramientas de la capa de oscuridad">' + herrOscBotones + "</div>" +
       '    <div class="ed-campo2"><label>Capa de oscuridad</label><input type="checkbox" id="ed-osc-on"></div>' +
@@ -3268,15 +3835,15 @@
       '    <p class="ed-mini">Herramientas «Oscuridad» (O) y «Luz» (N): pinta con clic izquierdo y borra con clic derecho.</p>' +
       '    <div class="ed-fila-btn"><button type="button" id="ed-osc-borrar" class="ed-btn ed-peligro">🗑 Borrar la capa</button></div>' +
       "  </div>" +
-      "  <h3>Capas (9)</h3>" +
+      '  <h3 id="ed-h3-capas">Capas (9)</h3>' +
       '  <div id="ed-capas"></div>' +
       "  <h3>Estadísticas</h3>" +
       '  <div id="ed-stats" class="ed-stats"></div>' +
-      "  <h3>Sistemas conectados (7)</h3>" +
+      '  <h3 id="ed-h3-sistemas">Sistemas conectados (7)</h3>' +
       '  <div id="ed-sistemas" class="ed-stats"></div>' +
-      "  <h3>Proyecto (JSON)</h3>" +
+      '  <h3 id="ed-h3-proy">Proyecto (JSON)</h3>' +
       '  <textarea id="ed-proy-salida" spellcheck="false" placeholder="Aquí sale el proyecto completo (mapa + objetos + capas) al pulsar «⤒ Exportar». Pega aquí un proyecto y pulsa «⤓ Importar» de la barra para cargarlo."></textarea>' +
-      '  <div class="ed-fila-btn">' +
+      '  <div class="ed-fila-btn" id="ed-proy-acciones">' +
       '    <button type="button" id="ed-export-arch" class="ed-btn">⭳ Descargar .json</button>' +
       '    <button type="button" id="ed-borr-todo" class="ed-btn">Borrar borradores</button>' +
       "  </div>" +
@@ -3322,6 +3889,14 @@
     // (FASE 2.11.1: la lista se refresca con refrescarListaNiveles)
     refrescarListaNiveles();
     selNiv.addEventListener("change", () => irANivel(Number(selNiv.value)));
+
+    // ---- FASE 2.18 (§3): el mismo editor para el Bosque y Mundo ----
+    selJuego = document.getElementById("ed-juego");
+    if (selJuego) {
+      selJuego.value = modo;
+      selJuego.addEventListener("change", () => cambiarJuego(selJuego.value));
+    }
+    aplicarModoUI();
 
     // panel de gestión de niveles (FASE 2.11.1)
     document.getElementById("ed-niv-nuevo").addEventListener("click", () => {
@@ -3434,7 +4009,7 @@
 
     window.addEventListener("mouseup", (e) => {
       if (herramienta === "seleccion") {
-        if (selModo) finalizarSeleccion(clampP(celdaDe(e)));
+        if (selModo) finalizarSeleccion(clampP(celdaDe(e)), e);
         return;
       }
       if (pintando) { pintando = false; hist.cerrar(); actualizarEstado(); }
@@ -3465,7 +4040,7 @@
     lienzo.addEventListener("mousemove", (e) => {
       const p = celdaDe(e);
       if (!hover || hover.c !== p.c || hover.f !== p.f) { hover = p; pedirPintar(); }
-      if (herramienta === "seleccion") { moverSeleccion(p); return; }
+      if (herramienta === "seleccion") { moverSeleccion(p, e); return; }
       if (herramienta === "luz") return;           // FASE 2.10.2: una luz por clic
       if (herramienta === "rellenoOsc") return;    // FASE 2.12.1: un clic, un relleno
       if (geom) { geom.c2 = p.c; geom.f2 = p.f; pedirPintar(); return; }
@@ -3523,11 +4098,15 @@
     document.getElementById("ed-rehacer").addEventListener("click", rehacer);
     document.getElementById("ed-revertir").addEventListener("click", revertir);
     document.getElementById("ed-salir").addEventListener("click", () => {
-      guardarBorrador();                           // al salir, NADA se pierde
+      // FASE 2.18 (§3): en Mundo «salir» guarda el NIVEL (no hay borradores)
+      if (esMundo()) sincronizarNivelPropio();
+      else guardarBorrador();                       // al salir, NADA se pierde
       location.href = location.pathname;
     });
     btnVolver.addEventListener("click", () => {
-      if (window.BOSQUE_JUEGO && window.BOSQUE_JUEGO.parar) window.BOSQUE_JUEGO.parar();  // el teclado queda libre
+      // FASE 2.18 (§3): cada juego se detiene con el SUYO
+      if (esMundo()) { if (window.JUEGO && window.JUEGO.salir) window.JUEGO.salir(); }
+      else if (window.BOSQUE_JUEGO && window.BOSQUE_JUEGO.parar) window.BOSQUE_JUEGO.parar();  // el teclado queda libre
       btnVolver.hidden = true;
       panel.hidden = false;
       actualizarEstado();
@@ -3551,6 +4130,9 @@
     document.getElementById("ed-pegar-obj").addEventListener("click", pegarPortapapeles);
     document.getElementById("ed-ins-duplicar").addEventListener("click", duplicarSeleccion);
     document.getElementById("ed-ins-borrar").addEventListener("click", borrarSeleccion);
+    // FASE 2.17: voltear la selección (grupo)
+    document.getElementById("ed-voltear-h").addEventListener("click", () => voltearSeleccion("h"));
+    document.getElementById("ed-voltear-v").addEventListener("click", () => voltearSeleccion("v"));
 
     // --- FASE 2.10.2: panel de la CAPA DE OSCURIDAD ---
     const oscEsc = (id, fn) => {
@@ -3646,6 +4228,11 @@
                        l: "linea", u: "rect",
                        o: "oscuridad", n: "luz" };   // FASE 2.10.2
       if (teclas[k]) { e.preventDefault(); fijarHerramienta(teclas[k]); return; }
+      // FASE 2.17: voltear la selección (X = horizontal, Y = vertical)
+      if (k === "x" || k === "y") {
+        if (seleccion.length) { e.preventDefault(); voltearSeleccion(k === "x" ? "h" : "v"); }
+        return;
+      }
       if (k === "delete" || k === "backspace") {
         if (seleccion.length) { e.preventDefault(); borrarSeleccion(); }
         return;
@@ -3719,6 +4306,29 @@
     borrarSeleccion,
     copiarSeleccion,
     pegarPortapapeles,
+    voltear: voltearSeleccion,               // FASE 2.17
+
+    // ---- FASE 2.18 (§3): MODO MUNDO (el mismo editor) ----
+    modo: () => modo,
+    esMundo,
+    cambiarJuego,
+    aplicarModoUI,
+    nivelesMundo: () => listaNiveles().map((x) =>
+      ({ n: x.n, nombre: x.nombre, original: !!x.original, tema: x.tema })),
+    paletaMundo: () => PALETA_MUNDO.filter((p) => !p.cab).map((p) => p.s),
+    propiosMundo: () => mundoPropios.map((x) =>
+      ({ n: x.n, nombre: x.nombre, tema: x.tema })),
+    guardarMundoNivel,
+    oficialMundo: (n) => {
+      const of = oficialesMundo();
+      n = Number(n);
+      return (n >= 0 && n < of.length) ? JSON.parse(JSON.stringify(of[n])) : null;
+    },
+    contarMundo: (ch) => {
+      let t = 0;
+      for (const f of filas) for (const c of f) if (c === ch) t++;
+      return t;
+    },
     estadisticas: () => NIV.estadisticas(nivel()),
     inspector: () => {
       const o = seleccion[0];

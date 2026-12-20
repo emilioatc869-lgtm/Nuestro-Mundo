@@ -271,7 +271,8 @@
 
   // Pega una copia de portapapeles en (c,f): copias con IDs nuevas.
   // FASE 2.9: las celdas ocupadas ya no se saltan: se apilan.
-  function pegarObjetos(filas, objetos, lista, c, f) {
+  // FASE 2.17: `valida(nc,nf,obj)` opcional (p.ej. capa oculta/bloqueada).
+  function pegarObjetos(filas, objetos, lista, c, f, valida) {
     if (!Array.isArray(lista) || !lista.length) return [];
     const puestos = [];
     for (let i = 0; i < lista.length; i++) {
@@ -279,6 +280,7 @@
       const dc = o.col - lista[0].col, df = o.fila - lista[0].fila;
       const nc = c + dc, nf = f + df;
       if (!dentro(filas, nc, nf)) continue;
+      if (valida && !valida(nc, nf, o)) continue;
       const nuevo = duplicarObjeto(filas, objetos, o, nc, nf);
       if (nuevo) puestos.push(nuevo);
     }

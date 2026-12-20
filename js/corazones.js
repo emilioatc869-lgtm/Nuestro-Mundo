@@ -350,7 +350,12 @@
     pintarMejor();
     window.scrollTo(0, 0);
   }
-  function soltar() { K.izq = K.der = false; APP.$$("#coraz-tactil button").forEach((b) => b.classList.remove("activo")); }
+  function soltar() {
+    K.izq = K.der = false;
+    // FASE 2.18 (§5): nada de botones táctiles pulsados al pausar/salir.
+    if (window.TACTIL && TACTIL.soltar) TACTIL.soltar();
+    else APP.$$("#coraz-tactil button").forEach((b) => b.classList.remove("activo"));
+  }
 
   // ---------- Teclado y táctil ----------
   const MAPA = { ArrowLeft: "izq", a: "izq", A: "izq", ArrowRight: "der", d: "der", D: "der" };
@@ -365,15 +370,19 @@
   window.addEventListener("keyup", (e) => { const k = MAPA[e.key]; if (k) K[k] = false; });
   window.addEventListener("blur", soltar);
 
+  // FASE 2.18 (§5): mismos controles táctiles reutilizables (js/tactil.js).
   function conectarTactil() {
-    APP.$$("#coraz-tactil button").forEach((b) => {
-      const k = b.dataset.k;
-      const on = (e) => { e.preventDefault(); K[k] = true; b.classList.add("activo"); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } };
-      const off = () => { K[k] = false; b.classList.remove("activo"); };
-      b.addEventListener("pointerdown", on);
-      b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off);
-      b.addEventListener("contextmenu", (e) => e.preventDefault());
-    });
+    if (window.TACTIL && TACTIL.conectar) { TACTIL.conectar($("#coraz-tactil"), { k: K }); }
+    else {
+      APP.$$("#coraz-tactil button").forEach((b) => {
+        const k = b.dataset.k;
+        const on = (e) => { e.preventDefault(); K[k] = true; b.classList.add("activo"); try { b.setPointerCapture(e.pointerId); } catch (x) { /* ok */ } };
+        const off = () => { K[k] = false; b.classList.remove("activo"); };
+        b.addEventListener("pointerdown", on);
+        b.addEventListener("pointerup", off); b.addEventListener("pointercancel", off); b.addEventListener("lostpointercapture", off);
+        b.addEventListener("contextmenu", (e) => e.preventDefault());
+      });
+    }
     // Arrastrar el dedo sobre el lienzo también mueve al personaje
     let movil = false;
     const mover = (e) => {
