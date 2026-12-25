@@ -280,6 +280,26 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px clamp(16px, 3vw, 28px) 3
 .visor .controles { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
 .visor .cerrar { position: absolute; top: 12px; right: 12px; }
 
+/* ===== FASE 2.19 (§1): editor de fotos del álbum =====
+   El encuadre (vertical/horizontal, zoom y desplazamiento) es CSS puro
+   sobre el marco: el .jpg original nunca se modifica. ===== */
+.visor .foto-prev { display: block; margin: 0 auto 6px; background: var(--rosa); color: var(--ciruela); font-size: .78rem; font-weight: 700; padding: 3px 12px; border-radius: 999px; }
+.visor.editando { overflow-y: auto; justify-content: flex-start; padding-top: 44px; padding-bottom: 24px; }
+.visor.editando img { max-height: 44vh; touch-action: none; cursor: grab; }
+.visor.editando img.arrastrando { cursor: grabbing; }
+.visor .foto-ed { width: min(560px, 94vw); margin-top: 10px; padding: 10px 14px 12px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.22); border-radius: 12px; text-align: left; color: var(--lavanda); }
+.visor .foto-ed h4 { margin: 0 0 4px; font-size: 1rem; color: var(--blanco); }
+.visor .foto-ed label { display: block; font-size: .84rem; margin-top: 6px; }
+.visor .foto-ed input[type="text"], .visor .foto-ed textarea { width: 100%; box-sizing: border-box; margin-top: 3px; padding: 5px 8px; border: 1px solid var(--violeta); border-radius: 7px; background: var(--ciruela); color: var(--blanco); font: inherit; }
+.visor .foto-ed textarea { resize: vertical; }
+.visor .foto-ed-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: .85rem; }
+.visor .foto-ed-fila input[type="range"] { flex: 1 1 140px; min-width: 120px; }
+.visor .foto-ed-fila .boton { padding: 4px 10px; font-size: .82rem; }
+.visor .foto-ed-pista { font-size: .78rem; margin: 8px 0 0; opacity: .9; }
+.visor .foto-ed-acciones { display: flex; gap: 8px; margin-top: 10px; }
+.visor .foto-ed-aviso { min-height: 1.2em; margin: 6px 0 0; font-size: .82rem; color: var(--rosa); }
+.visor .controles { flex-wrap: wrap; justify-content: center; }
+
 .rompe-barra { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-bottom: 12px; }
 .rompe-barra .dato { background: var(--ciruela-2); border: 2px solid var(--violeta); border-radius: 10px; padding: 6px 12px; font-weight: 700; color: var(--lavanda); font-variant-numeric: tabular-nums; }
 .elige-foto { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; }
@@ -413,6 +433,18 @@ body.tactil-on .tactil { align-items: flex-start; }
    son ningún botón) son las diagonales de un solo dedo. */
 .tactil-cruz { --cruz: 46px; display: grid; grid-template-columns: repeat(3, var(--cruz)); grid-template-rows: repeat(3, var(--cruz)); gap: 3px; }
 .tactil-cruz button { width: var(--cruz); height: var(--cruz); border-radius: 14px; font-size: 1.05rem; }
+/* FASE 2.18 (§7): en pantallas estrechas los SIETE botones caben sin
+   desbordar. A 390 px, con el tamaño normal, el botón «Salto» (el
+   grande) se salía 4 px por la derecha de la ventana. El TAMAÑO solo
+   cambia en los de acción: la cruceta se rige por `--cruz` y si se le
+   impone un ancho fijo sus brazos se solapan entre sí. */
+@media (max-width: 430px) {
+  .tactil { gap: 6px; }
+  .tactil-cruz { --cruz: 42px; }
+  .tactil .bloque { gap: 6px; }
+  .tactil .bloque button { width: 60px; height: 60px; }
+  .tactil .bloque button.grande { width: 68px; height: 68px; }
+}
 .cruz-arriba { grid-column: 2; grid-row: 1; }
 .cruz-abajo { grid-column: 2; grid-row: 3; }
 .cruz-izq { grid-column: 1; grid-row: 2; }
@@ -424,11 +456,17 @@ body.tactil-on .tactil { align-items: flex-start; }
   .cabecera, .seccion > h2 { display: none; }
   .menu { position: static; margin: 4px auto; }
   .menu button { padding: 4px; }
-  .juego { max-width: calc((100vh - 150px) * 1.92); }
-  .tactil { position: fixed; left: 10px; right: 10px; bottom: 8px; padding: 0; pointer-events: none; z-index: 20; }
-  /* SOLO los de acción: la cruceta se rige por `--cruz` (3×3) y si se
-     le impone un ancho fijo los brazos se solapan entre sí. */
-  .tactil .bloque button { pointer-events: auto; opacity: .78; width: 56px; height: 56px; }
+  .juego { max-width: calc((100vh - 180px) * 1.92); }
+  .tactil { position: fixed; left: 10px; right: 10px; bottom: 8px; padding: 0; align-items: flex-start; pointer-events: none; z-index: 20; }
+  /* TODOS los botones vuelven a recibir el clic: `pointer-events` se
+     hereda y aquí el contenedor es `none` (para que el hueco entre la
+     cruceta y los de acción no estorbe). Sin esta línea los cuatro
+     brazos de la cruceta quedaban mudos en horizontal. */
+  .tactil button { pointer-events: auto; }
+  /* El TAMAÑO sigue siendo SOLO para los de acción: la cruceta se rige
+     por `--cruz` (3×3) y si se le impone un ancho fijo los brazos se
+     solapan entre sí. */
+  .tactil .bloque button { opacity: .78; width: 56px; height: 56px; }
   .tactil .bloque button.grande { width: 66px; height: 66px; }
   .hud { font-size: .8rem; padding: 3px 10px; }
 }
@@ -437,10 +475,16 @@ body.tactil-on .tactil { align-items: flex-start; }
    (abajo a la izquierda) y del reproductor flotante (abajo a la derecha)
    para que NO tape ninguno de los dos. */
 @media (orientation: landscape) and (max-height: 520px) {
-  body.tactil-on .tactil { position: fixed; left: 10px; right: 10px; bottom: 8px; padding: 0 0 0 46px; align-items: center; pointer-events: none; z-index: 20; }
-  /* SOLO los de acción: la cruceta se rige por --cruz para no salirse
-     de su rejilla de 3×3 (si no, los brazos se solapan entre sí). */
-  body.tactil-on .tactil .bloque button { pointer-events: auto; opacity: .78; width: 56px; height: 56px; }
+  /* En ventana baja con «Modo celular» el panel se estrecha para que el
+     lienzo quepa ENTRE la cruceta (izquierda) y los de acción
+     (derecha): así ningún botón táctil lo tapa en ningún
+     desplazamiento. Con los controles apagados el panel sigue normal. */
+  body.tactil-on .juego { max-width: calc((100vh - 180px) * 1.92); }
+  body.tactil-on .tactil { position: fixed; left: 10px; right: 10px; bottom: 8px; padding: 0 0 0 46px; align-items: flex-start; pointer-events: none; z-index: 20; }
+  /* Mismo porqué que arriba: TODOS los botones reciben el clic; el
+     tamaño SOLO lo mandan los de acción. */
+  body.tactil-on .tactil button { pointer-events: auto; }
+  body.tactil-on .tactil .bloque button { opacity: .78; width: 56px; height: 56px; }
   body.tactil-on .tactil .bloque button.grande { width: 66px; height: 66px; }
   body.tactil-on .tactil-cruz { --cruz: 42px; }
   body.tactil-on #btn-editores { opacity: .28; }
@@ -473,10 +517,142 @@ body.tactil-on .tactil { align-items: flex-start; }
 }
 #quiz:fullscreen > *, #tesoro:fullscreen > *,
 #quiz:-webkit-full-screen > *, #tesoro:-webkit-full-screen > * { width: min(100%, 760px); margin-left: auto; margin-right: auto; }
-/* Vista ampliada (alternativa cuando no hay Fullscreen API) */
+
+/* ============================================================
+   FASE 2.19 (§2) — DENTRO del juego a pantalla completa SOLO queda
+   el juego: la barra inferior (pausa/sonido/elegir nivel/modo
+   celular/pantalla completa) se oculta COMPLETA y de ella solo
+   sobrevive «Pausa», discreto y superpuesto (único control). Todo
+   lo que esa barra dejaba vive ahora DENTRO de la pausa.
+   ============================================================ */
+#juego:fullscreen, #juego:-webkit-full-screen, body.pc-ampliado #juego { position: relative; }
+/* Nada de la barra inferior dentro de pantalla completa (ni en la
+   vista ampliada de respaldo): ni botones ni su fondo. */
+#juego:fullscreen > .fila-botones, #juego:-webkit-full-screen > .fila-botones,
+body.pc-ampliado #juego > .fila-botones { display: none !important; }
+/* El aviso «gira el celular» es cosa de la página, no del juego */
+#juego:fullscreen .aviso-girar, #juego:-webkit-full-screen .aviso-girar,
+body.pc-ampliado #juego .aviso-girar { display: none !important; }
+/* El HUD propio del juego se conserva, con hueco para el botón discreto */
+#juego:fullscreen .hud, #juego:-webkit-full-screen .hud,
+body.pc-ampliado #juego .hud { padding-right: 96px; }
+
+/* Botón discreto de pausa: ÚNICO control visible en pantalla completa,
+   superpuesto arriba a la derecha (en PC y en el móvil). */
+.j-btn-pausa {
+  position: absolute; top: 6px; right: 8px; z-index: 34;
+  min-width: 40px; min-height: 34px; padding: 4px 10px;
+  font-size: 1rem; line-height: 1; cursor: pointer;
+  color: var(--blanco); background: rgba(16, 20, 38, .55);
+  border: 2px solid rgba(255, 255, 255, .45); border-radius: 10px;
+  opacity: .62;
+}
+.j-btn-pausa:hover, .j-btn-pausa:focus-visible { opacity: 1; }
+.j-btn-pausa[hidden] { display: none; }
+
+/* El lienzo aprovecha toda la pantalla: ya no hay barra inferior ni
+   táctiles en el flujo (están superpuestos), así que se reserva solo
+   el hueco del HUD. La proporción 800×416 NO se toca. */
+#juego:fullscreen .lienzo-wrap, #juego:-webkit-full-screen .lienzo-wrap,
+body.pc-ampliado #juego .lienzo-wrap {
+  width: min(100%, calc(max(100vh - 90px, 170px) * 1.9230769));
+}
+
+/* Controles táctiles SUPERPUESTOS al lienzo dentro de pantalla
+   completa (celular): cruceta a la izquierda y acciones a la derecha,
+   semitransparentes, sin empujar el lienzo ni recortarlo. */
+#juego:fullscreen .tactil, #juego:-webkit-full-screen .tactil,
+body.pc-ampliado #juego .tactil {
+  position: absolute; left: 8px; right: 8px; bottom: 6px; top: auto;
+  padding: 0 0 0 44px; align-items: flex-start;
+  pointer-events: none; z-index: 32; background: none;
+}
+#juego:fullscreen .tactil button, #juego:-webkit-full-screen .tactil button,
+body.pc-ampliado #juego .tactil button { pointer-events: auto; opacity: .6; }
+#juego:fullscreen .tactil button:hover, #juego:fullscreen .tactil button:focus-visible,
+#juego:-webkit-full-screen .tactil button:hover, #juego:-webkit-full-screen .tactil button:focus-visible,
+body.pc-ampliado #juego .tactil button:hover, body.pc-ampliado #juego .tactil button:focus-visible { opacity: .92; }
+
+/* La pausa (dentro del lienzo) es un diálogo modal del juego: queda
+   por encima de los táctiles y del botón discreto. */
+#juego:fullscreen .capa, #juego:-webkit-full-screen .capa,
+body.pc-ampliado #juego .capa { z-index: 40; }
+
+/* Vista ampliada (alternativa cuando no hay Fullscreen API): además
+   de cabecera, menú y pie, se ocultan los elementos sueltos que
+   flotan sobre la página para que SOLO se vea el juego. */
 body.pc-ampliado .cabecera, body.pc-ampliado #menu, body.pc-ampliado #pie { display: none !important; }
 body.pc-ampliado #principal { margin: 0; padding: 4px 10px; max-width: none; }
 body.pc-ampliado .seccion { max-width: none; }
+body.pc-ampliado #mundo > *:not(#juego) { display: none !important; }
+body.pc-ampliado #btn-editores, body.pc-ampliado #reproductor { display: none !important; }
+
+/* ============================================================
+   FASE 2.19.1 (§1–§3) — EL JUEGO OCUPA TODA LA VENTANA
+   ------------------------------------------------------------
+   · Sin marco ni tope de ancho: `#juego` es la ventana entera y el
+     lienzo llena el hueco que queda bajo la HUD. La cámara, la
+     ventana visible y los fondos se miden en el momento desde
+     js/juego.js (`medir()`), así que se ve MÁS mundo en pantalla
+     ancha y nunca un cuadro pequeño.
+   · `body.en-fs` (pantalla completa o vista ampliada) conserva la
+     proporción 800×416 de siempre: estas reglas solo mandan en el
+     juego EN VENTANA.
+   · Dentro solo queda el juego: cabecera, menú, pie, aviso de
+     girar, reproductor y botón de editores se retiran, y la barra
+     inferior queda vacía porque todo lo que hacían sus botones
+     vive ahora dentro de la pausa.
+   · El ⛶ discreto y la pausa ⏸ vuelan juntos, arriba a la derecha
+     del propio escenario: sin barras inferiores en partida.
+   ============================================================ */
+body.en-juego { overflow: hidden; padding-bottom: 0; }
+body.en-juego .cabecera, body.en-juego #menu, body.en-juego #pie { display: none !important; }
+body.en-juego #principal { margin: 0; padding: 0; max-width: none; }
+body.en-juego #mundo { margin: 0; padding: 0; max-width: none; }
+body.en-juego #mundo > h2 { display: none !important; }
+body.en-juego #btn-editores, body.en-juego #reproductor { display: none !important; }
+body.en-juego #juego { max-width: none; margin: 0; width: 100%; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+
+/* HUD integrada arriba, sin tarjeta: sin borde ni esquinas redondas
+   (los botones que vuelan están dentro del escenario, no aquí). El
+   degradado propio de la partida se conserva: sobre él la pista de
+   «Avance hacia el castillo» (var(--ciruela)) mantiene el contraste
+   y el relleno rosa se distingue. */
+body.en-juego #juego .hud { border: 0; border-radius: 0; margin: 0; }
+
+/* El escenario ocupa TODO el resto. En pantalla completa manda la
+   proporción 1.923 de siempre, por eso estas reglas se apagan con
+   `en-fs` (ahí el lienzo sigue siendo `width:100%; height:auto`). */
+body.en-juego:not(.en-fs) #juego .lienzo-wrap { flex: 1 1 auto; min-height: 0; border: 0; overflow: hidden; }
+body.en-juego:not(.en-fs) #juego .lienzo-wrap.golpe { box-shadow: inset 0 0 0 3px var(--rosa); }
+body.en-juego:not(.en-fs) #juego #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+
+/* Barra inferior: sus cuatro botones se retiran de la partida (todo
+   lo que hacen sigue a mano dentro de la pausa). El contenedor
+   queda vacío, fuera del flujo y sin peso ni superficie propia. */
+body.en-juego #juego > .fila-botones { position: absolute; top: 0; left: 0; width: 0; height: 0; margin: 0; padding: 0; gap: 0; overflow: hidden; border: 0; }
+body.en-juego #juego > .fila-botones > * { display: none !important; }
+
+/* Los dos vuelan juntos, arriba a la derecha del escenario. El ⛶
+   enseña solo su glifo: el texto sigue en el botón (se lee desde
+   el teclado y desde las pruebas, que miran textContent). */
+body.en-juego #juego-pantalla { position: absolute; top: 6px; right: 54px; z-index: 34; min-width: 40px; min-height: 34px; padding: 4px 8px; line-height: 1; font-size: 0; color: var(--blanco); background: rgba(16, 20, 38, .55); border: 2px solid rgba(255, 255, 255, .45); border-radius: 10px; opacity: .62; }
+body.en-juego #juego-pantalla::before { content: "⛶"; font-size: 1rem; }
+body.en-juego #juego-pantalla:hover, body.en-juego #juego-pantalla:focus-visible { opacity: 1; }
+/* En pantalla completa (o vista ampliada) se va el ⛶: la salida está
+   dentro de la pausa y solo queda el botón discreto de pausa. */
+body.en-fs #juego-pantalla { display: none !important; }
+
+/* Controles táctiles en ventana: respetan las áreas seguras del
+   dispositivo sin forzar la orientación (en pantalla completa
+   manda la regla de la FASE 2.19, más específica). */
+body.en-juego:not(.en-fs) .tactil {
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(6px + env(safe-area-inset-left, 0px));
+  padding-right: calc(6px + env(safe-area-inset-right, 0px));
+}
 
 /* ---------- 6. Sorpresas ---------- */
 .sorpresas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; max-width: 900px; margin: 0 auto; }
@@ -525,7 +701,12 @@ body.pc-ampliado .seccion { max-width: none; }
 
 /* ---------- Pequeño pulido de interacción ---------- */
 /* Las secciones se muestran con el atributo [hidden]; al aparecer hacen un fundido suave. */
-.seccion:not([hidden]) { animation: aparecer .45s ease both; }
+/* `backwards` (y no `both`): al terminar el fundido la sección vuelve a
+   su valor base, `transform: none`. Con `both` el relleno final dejaba
+   `matrix(1,0,0,1,0,0)` y eso convertía la sección en el bloque que
+   contenía a los elementos `position: fixed` de dentro (los controles
+   táctiles), que se anclaban al panel y no a la ventana. */
+.seccion:not([hidden]) { animation: aparecer .45s ease backwards; }
 @keyframes aparecer { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 .sobre { transition: transform .2s ease, box-shadow .2s ease; }
@@ -1090,4 +1271,73 @@ html[data-en-tema="pixel"]:not([data-en-seccion="bosque"]):not([data-en-editor-b
   .spotify-item { grid-template-columns: 42px minmax(0, 1fr); }
   .spotify-item img { width: 42px; height: 42px; }
   .spotify-item .spotify-play { grid-column: 2; justify-self: start; }
+}
+
+/* ============================================================
+   FASE 2.19.1 (§4) — MODO EDICIÓN GENERAL DEL ÁLBUM DE FOTOS
+   ------------------------------------------------------------
+   · La galería sigue LIMPIA: ningún botón permanente por tarjeta.
+     Un único botón discreto vive en la cabecera («✎ Editar»).
+   · Al activarlo, cada tarjeta enseña cuatro controles discretos
+     SUPERPUESTOS a la foto (posición absoluta): la tarjeta no
+     cambia de tamaño ni de sitio, así que se mantiene la
+     distribución de la galería.
+   · Se ven siempre, sin depender del hover, y miden lo suficiente
+     para pulsarlos con el dedo (ratón y táctil).
+   · El editor comparte el aspecto del panel de edición del visor.
+   ============================================================ */
+#alb-editar { display: block; margin: -5px auto 10px; font-size: .74rem; padding: 6px 14px; min-height: 36px; border-radius: 999px; font-weight: 700; letter-spacing: .02em; }
+#alb-editar.on { background: var(--rosa) !important; color: var(--ciruela) !important; border-color: var(--violeta) !important; }
+#alb-editar:focus-visible { outline: 3px solid var(--lavanda); outline-offset: 2px; }
+
+#polaroids .polaroid { position: relative; }
+#polaroids .polaroid .marco { position: relative; }
+
+.polaroid-herr { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+  padding: 7px; background: linear-gradient(to top, rgba(41, 26, 53, .95) 58%, rgba(41, 26, 53, 0)); }
+.polaroid-herr .ph { min-height: 40px; min-width: 40px; padding: 4px 6px; font-size: .74rem; font-weight: 700;
+  line-height: 1.1; border: 2px solid rgba(255, 255, 255, .55); border-radius: 9px;
+  background: rgba(255, 255, 255, .94); color: var(--ciruela); cursor: pointer; }
+.polaroid-herr .ph:hover, .polaroid-herr .ph:focus-visible { background: var(--rosa); border-color: var(--violeta); }
+.polaroid-herr .ph:focus-visible { outline: 3px solid var(--lavanda); outline-offset: 1px; }
+.polaroid-oculta .marco img { filter: grayscale(1); opacity: .45; }
+
+.alb-ed { position: fixed; inset: 0; z-index: 85; background: rgba(20, 13, 31, .95);
+  display: flex; align-items: center; justify-content: center; padding: 14px; overflow: auto; }
+.alb-ed-caja { width: min(780px, 100%); max-height: calc(100vh - 28px); overflow: auto;
+  background: rgba(41, 26, 53, .99); border: 1px solid rgba(255, 255, 255, .25); border-radius: 14px;
+  padding: 14px 16px 16px; color: var(--lavanda); box-shadow: 0 18px 44px rgba(0, 0, 0, .45); }
+.alb-ed-caja h3 { margin: 0 0 10px; color: var(--blanco); font-family: var(--serif); font-style: italic; font-size: 1.05rem; }
+.alb-ed-cuerpo { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.alb-ed-prev { flex: 0 1 250px; min-width: 190px; }
+.alb-ed-prev .marco { display: block; overflow: hidden; background: var(--lavanda);
+  border: 5px solid var(--blanco); border-radius: 4px; }
+.alb-ed-prev .marco img { display: block; width: 100%; height: 100%; object-fit: cover; touch-action: none; cursor: grab; }
+.alb-ed-prev .marco img.arrastrando { cursor: grabbing; }
+.alb-ed-prev .ae-pie { margin: 8px 0 0; text-align: center; font-family: var(--serif); font-style: italic;
+  font-size: .88rem; color: var(--violeta); min-height: 1.4em; }
+.alb-ed-prev .ae-pie .v-titulo { display: block; font-weight: 700; }
+.alb-ed-prev .ae-pie .v-msg { display: block; font-style: normal; font-size: .8rem; margin-top: 2px; }
+.alb-ed #ae-form { flex: 1 1 300px; min-width: 240px; width: auto; margin-top: 0; padding: 10px 14px 12px;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 12px; text-align: left; }
+.alb-ed #ae-form label { display: block; font-size: .84rem; margin-top: 6px; }
+.alb-ed #ae-form input[type="text"], .alb-ed #ae-form textarea { width: 100%; box-sizing: border-box;
+  margin-top: 3px; padding: 6px 8px; border: 1px solid var(--violeta); border-radius: 7px;
+  background: var(--ciruela); color: var(--blanco); font: inherit; }
+.alb-ed #ae-form textarea { resize: vertical; min-height: 54px; }
+.alb-ed .foto-ed-fila { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: .85rem; }
+.alb-ed .foto-ed-fila input[type="range"] { flex: 1 1 140px; min-width: 120px; }
+.alb-ed .foto-ed-fila .boton { padding: 6px 12px; font-size: .84rem; min-height: 40px; }
+.alb-ed .foto-ed-pista { font-size: .78rem; margin: 8px 0 0; opacity: .92; }
+.alb-ed .foto-ed-acciones { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.alb-ed .foto-ed-acciones .boton { min-height: 44px; }
+.alb-ed #ae-form .foto-ed-acciones .boton { min-height: 40px; }
+.alb-ed .foto-ed-aviso { min-height: 1.2em; margin: 8px 0 0; font-size: .84rem; color: var(--rosa); }
+@media (max-width: 620px) {
+  .alb-ed { padding: 8px; align-items: flex-start; }
+  .alb-ed-caja { max-height: calc(100dvh - 16px); padding: 12px; }
+  .alb-ed-cuerpo { flex-direction: column; }
+  .alb-ed-prev { flex: 0 0 auto; width: min(260px, 100%); margin: 0 auto; }
 }

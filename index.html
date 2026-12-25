@@ -214,6 +214,11 @@
     <!-- 2. Nuestros recuerdos -->
     <section class="seccion" id="recuerdos" hidden>
       <h2>Nuestros recuerdos</h2>
+      <!-- FASE 2.19.1 (§4): ÚNICO botón de la cabecera del álbum. Activa y
+           desactiva el modo edición general; mientras dura, cada tarjeta
+           enseña sus controles discretos (fuera del modo, la galería sigue
+           sin ningún botón permanente por foto). -->
+      <button type="button" id="alb-editar" class="boton sec" aria-pressed="false" title="Editar las fotos del álbum">✎ Editar</button>
       <div class="pestanas" role="tablist">
         <button role="tab" id="tab-album" aria-selected="true" aria-controls="panel-album">Álbum</button>
         <button role="tab" id="tab-rompe" aria-selected="false" aria-controls="panel-rompe">Rompecabezas</button>
@@ -318,6 +323,14 @@
         <div class="lienzo-wrap">
           <canvas id="lienzo" width="800" height="416" aria-label="Juego de plataformas"></canvas>
           <div class="toast-juego" id="toast-juego" hidden></div>
+          <!-- FASE 2.19 (§2): único control superpuesto en pantalla completa.
+               En el móvil es el botón de menú/pausa; en PC, el discreto. -->
+          <button type="button" id="j-btn-pausa" class="j-btn-pausa" hidden aria-label="Pausa" aria-expanded="false">⏸</button>
+          <!-- FASE 2.19.1 (§1/§3): el ⛶ vuela con la pausa, arriba a la
+               derecha del escenario. En pantalla completa se retira (la
+               salida está dentro de la pausa) y la barra inferior queda
+               vacía: todo lo que hacía sus botones vive en la pausa. -->
+          <button class="boton sec" id="juego-pantalla" type="button" data-pantalla="#juego" aria-pressed="false">⛶ Pantalla completa</button>
           <div class="capa" id="capa" hidden></div>
         </div>
         <!-- FASE 2.18 (§5): cruceta a la izquierda + acciones a la derecha.
@@ -341,7 +354,6 @@
           <button class="boton sec" id="juego-sonido" aria-pressed="true">Sonido: sí</button>
           <button class="boton sec" id="juego-salir">Elegir nivel</button>
           <button class="boton sec tactil-toggle" id="juego-celular" type="button" aria-pressed="false">📱 Modo celular: no</button>
-          <button class="boton sec" id="juego-pantalla" type="button" data-pantalla="#juego" aria-pressed="false">⛶ Pantalla completa</button>
         </div>
       </div>
     </section>

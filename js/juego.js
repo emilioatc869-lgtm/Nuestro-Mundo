@@ -27,22 +27,42 @@
   // ---------- Sprites pixel art y fondos prehechos ----------
   const FIJ = PIXEL.fijos();
   const tilesTema = {}, fondos = {}, castillos = {};
+
+  // ============================================================
+  //  FASE 2.19.1 (§1) — VENTANA LÓGICA ADAPTATIVA DEL LIENZO
+  // ------------------------------------------------------------
+  // El lienzo ocupa TODO el hueco que le deja la pantalla (sin
+  // marco ni tope de ancho). La cámara trabaja sobre una ventana
+  // medida en unidades del mundo: como mínimo la de siempre
+  // (800×416) y, si el hueco es más ancho, se ensancha (se ve
+  // MÁS mundo, nunca menos). El nivel queda anclado ABAJO, así
+  // que el cielo crece hacia arriba. El backing mide exactamente
+  // esa ventana: 1 px del canvas = 1 unidad del mundo y el
+  // dibujo se escala al tamaño de su propia caja sin deformarse.
+  // ============================================================
+  const L_VW = VW, L_VH = VH;
+  const med = { bw: L_VW, bh: L_VH, esc: 1, vy0: 0, pend: true };
   function disco(g, cx, cy, r, color) {
     g.fillStyle = color;
     for (let y = -r; y < r; y += 4) { const w = Math.floor(Math.sqrt(r * r - y * y)); g.fillRect(cx - w, cy + y, w * 2, 4); }
   }
   function lienzoNuevo(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingEnabled = false; return [c, g]; }
-  function colinas(color, luz, base, amp, k1, k2, fase) {
-    const W = 1600, [c, g] = lienzoNuevo(W, VH);
+  function colinas(color, luz, base, amp, k1, k2, fase, alto) {
+    // Medidas del TAMAÑO del lienzo: el terreno se apoya en el suelo
+    // del dibujo, sea cual sea la altura de la ventana.
+    const H = Math.max(L_VH, Math.round(alto || L_VH)), W = Math.max(1600, med.bw);
+    const [c, g] = lienzoNuevo(W, H);
     for (let x = 0; x < W; x += 4) {
       const h = Math.round((base + amp * (Math.sin(2 * Math.PI * x / W * k1 + fase) * 0.6 + Math.sin(2 * Math.PI * x / W * k2 + fase * 2) * 0.4)) / 4) * 4;
-      g.fillStyle = color; g.fillRect(x, VH - h, 4, h);
-      g.fillStyle = luz; g.fillRect(x, VH - h, 4, 4);
+      g.fillStyle = color; g.fillRect(x, H - h, 4, h);
+      g.fillStyle = luz; g.fillRect(x, H - h, 4, 4);
     }
     return c;
   }
   // Posiciones de las estrellas del cielo: la misma semilla las dibuja en el
   // fondo y en el titileo del dibujo, así que parpadean en su sitio (sin saltos).
+  // Se generan sobre el TAMAÑO REAL del lienzo (med.bw × med.bh), que es el
+  // mismo que lee verificar-mundo.js, así que las posiciones coinciden siempre.
   const cacheEstrellas = {};
   function estrellasCielo(tema) {
     if (cacheEstrellas[tema]) return cacheEstrellas[tema];
@@ -51,33 +71,69 @@
       let sem = 7; const rnd = () => { sem = (sem * 9301 + 49297) % 233280; return sem / 233280; };
       const n = t.estrellas === true ? 70 : 18;
       for (let i = 0; i < n; i++) lista.push({
-        x: Math.floor(rnd() * VW / 4) * 4, y: Math.floor(rnd() * VH * 0.55 / 4) * 4,
+        x: Math.floor(rnd() * med.bw / 4) * 4, y: Math.floor(rnd() * med.bh * 0.55 / 4) * 4,
         rosa: i % 4 === 0, grande: i % 5 === 0
       });
     }
     return (cacheEstrellas[tema] = lista);
   }
   function crearFondo(tema) {
-    const t = PIXEL.TEMAS[tema];
-    const [sky, g] = lienzoNuevo(VW, VH);
-    const franja = Math.ceil(VH / t.cielo.length);
-    t.cielo.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * franja, VW, franja + 1); });
+    const t = PIXEL.TEMAS[tema], W = med.bw, H = med.bh;
+    const [sky, g] = lienzoNuevo(W, H);
+    const franja = Math.ceil(H / t.cielo.length);
+    t.cielo.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, i * franja, W, franja + 1); });
     estrellasCielo(tema).forEach((e) => {
       g.fillStyle = e.rosa ? "#F4B6D2" : "#E6D7F2";
       g.fillRect(e.x, e.y, e.grande ? 4 : 2, e.grande ? 4 : 2);
     });
-    const [astro, ga] = lienzoNuevo(VW, VH);
+    const [astro, ga] = lienzoNuevo(W, H);
     if (t.luna) { disco(ga, 650, 84, 34, "#F3EAFB"); disco(ga, 662, 76, 7, "#DCCBEF"); disco(ga, 640, 100, 5, "#DCCBEF"); }
     else if (tema === "dia") { disco(ga, 650, 84, 34, "#FFF3CC"); disco(ga, 650, 84, 26, "#FFE9A0"); }
     else { disco(ga, 560, 250, 64, "#FFC48A"); disco(ga, 560, 250, 50, "#FFD9A8"); }
     const nubes = lienzoNuevo(2400, 200);
     const pos = [[40, 30, 0], [330, 90, 1], [610, 20, 2], [900, 80, 0], [1200, 40, 1], [1500, 100, 2], [1780, 30, 0], [2080, 84, 1]];
     pos.forEach(([x, y, v]) => { const n = PIXEL.nube(tema, v); nubes[1].drawImage(n, x, y, n.width * 4, n.height * 4); });
-    return { cielo: sky, astro, nubes: nubes[0], lejos: colinas(t.lejos, t.lejosLuz, 150, 54, 2, 5, 0.8), cerca: colinas(t.cerca, t.cercaLuz, 84, 34, 3, 7, 2.1) };
+    return { cielo: sky, astro, nubes: nubes[0],
+             lejos: colinas(t.lejos, t.lejosLuz, 150, 54, 2, 5, 0.8, H),
+             cerca: colinas(t.cerca, t.cercaLuz, 84, 34, 3, 7, 2.1, H) };
   }
   function recursosTema(tema) {
-    if (!tilesTema[tema]) { tilesTema[tema] = PIXEL.tilesDeTema(tema); fondos[tema] = crearFondo(tema); castillos[tema] = PIXEL.castillo(tema); }
+    if (!tilesTema[tema]) tilesTema[tema] = PIXEL.tilesDeTema(tema);
+    // Cada recurso se crea solo si falta: si la ventana cambia de
+    // tamaño se borran los fondos y vuelven a medir lo que toca.
+    if (!fondos[tema]) fondos[tema] = crearFondo(tema);
+    if (!castillos[tema]) castillos[tema] = PIXEL.castillo(tema);
     return { tiles: tilesTema[tema], fondo: fondos[tema], castillo: castillos[tema] };
+  }
+
+  // ---------- Medida del hueco y sus consecuencias ----------
+  function refrescarFondo() {
+    // Fondos y estrellas se generan AL TAMAÑO del lienzo: al cambiar
+    // la ventana se rehacen con la misma receta y otra medida.
+    Object.keys(fondos).forEach((k) => delete fondos[k]);
+    Object.keys(cacheEstrellas).forEach((k) => delete cacheEstrellas[k]);
+    if (rec && tema) rec.fondo = recursosTema(tema).fondo;
+  }
+  // Devuelve true si el tamaño del dibujo ha cambiado. Mide la caja
+  // REAL del lienzo (la que le deja la maqueta) y de ella sale la
+  // ventana lógica: esc = px de pantalla por unidad del mundo, sin
+  // pasar de 1.6 (los sprites no se agrandan sin control) y sin
+  // dejar nunca de mostrar el alto completo del nivel.
+  function medir() {
+    const cv = document.getElementById("lienzo");
+    if (!cv) return false;
+    const r = cv.getBoundingClientRect();
+    const w = Math.round(r.width), h = Math.round(r.height);
+    if (w < 40 || h < 40) { med.pend = false; return false; }   // aún no maquetado
+    const esc = Math.min(1.6, Math.min(w / L_VW, h / L_VH));
+    const bw = Math.round(w / esc), bh = Math.round(h / esc);
+    const cambia = bw !== med.bw || bh !== med.bh;
+    med.pend = false;
+    med.esc = esc; med.bw = bw; med.bh = bh; med.vy0 = Math.max(0, bh - L_VH);
+    if (cv.width !== bw) cv.width = bw;
+    if (cv.height !== bh) cv.height = bh;
+    if (cambia) refrescarFondo();
+    return cambia;
   }
 
 
@@ -139,7 +195,9 @@
   // ---------- Dibujo ----------
   function tira(c, factor, y) {
     const x = -Math.round((cam * factor) % c.width);   // enteros: el fondo no tiembla al desplazarse
-    ctx.drawImage(c, x, y); ctx.drawImage(c, x + c.width, y);
+    // Se repite hasta cubrir todo el ancho del dibujo (que ya no es
+    // siempre 800: en pantalla ancha la ventana lógica se ensancha).
+    for (let i = 0; x + i * c.width < med.bw; i++) ctx.drawImage(c, x + i * c.width, y);
   }
 
   function personaje(set, pose, x, y, w, h, escala, voltear, extraSalto) {
@@ -303,10 +361,12 @@
   }
 
   function dibujar() {
+    if (med.pend) medir();               // la ventana puede haber cambiado (resize, orientación, pantalla completa)
     const p = s.j, S = rec.tiles;
     ctx.imageSmoothingEnabled = false;
-    // Cámara suave
-    const objetivo = Math.max(0, Math.min(s.mundo - VW, p.x + p.w / 2 - VW / 2 + p.dir * 36));
+    // Cámara suave (la ventana lógica mide med.bw unidades de mundo)
+    const VWv = med.bw;
+    const objetivo = Math.max(0, Math.min(s.mundo - VWv, p.x + p.w / 2 - VWv / 2 + p.dir * 36));
     cam += (objetivo - cam) * 0.14;
     if (Math.abs(objetivo - cam) < 0.4) cam = objetivo;
     const camX = Math.round(cam);
@@ -332,12 +392,12 @@
     tira(rec.fondo.cerca, 0.45, 0);
 
     ctx.save();
-    ctx.translate(-camX, 0);
-    const c0 = Math.max(0, Math.floor(camX / T)), c1 = Math.min(s.cols - 1, Math.floor((camX + VW) / T));
+    ctx.translate(-camX, med.vy0);       // el nivel queda anclado abajo: el cielo crece arriba
+    const c0 = Math.max(0, Math.floor(camX / T)), c1 = Math.min(s.cols - 1, Math.floor((camX + VWv) / T));
 
     // Decoración y castillo (detrás)
     for (const d of s.decor) {
-      if (d.x < camX - 64 || d.x > camX + VW + 32) continue;
+      if (d.x < camX - 64 || d.x > camX + VWv + 32) continue;
       const sp = S.decor[d.v];
       ctx.drawImage(sp, d.x, d.y - sp.height * 2, sp.width * 2, sp.height * 2);
     }
@@ -363,14 +423,14 @@
     }
 
     // Plataformas móviles
-    for (const m of s.moviles) { if (m.x + m.w < camX || m.x > camX + VW) continue; ctx.drawImage(m.sprite || (m.sprite = PIXEL.plataforma(m.w)), Math.round(m.x), Math.round(m.y)); }
+    for (const m of s.moviles) { if (m.x + m.w < camX || m.x > camX + VWv) continue; ctx.drawImage(m.sprite || (m.sprite = PIXEL.plataforma(m.w)), Math.round(m.x), Math.round(m.y)); }
 
     // Monedas y rosas
-    for (const m of s.monedas) if (!m.tomada && m.x > camX - 20 && m.x < camX + VW + 20) ctx.drawImage(FIJ.moneda, m.x - 16, m.y - 16, 32, 32);
-    for (const r of s.rosas) if (!r.tomada && r.x > camX - 20 && r.x < camX + VW + 20) ctx.drawImage(FIJ.rosa, r.x - 16, r.y - 16, 32, 32);
+    for (const m of s.monedas) if (!m.tomada && m.x > camX - 20 && m.x < camX + VWv + 20) ctx.drawImage(FIJ.moneda, m.x - 16, m.y - 16, 32, 32);
+    for (const r of s.rosas) if (!r.tomada && r.x > camX - 20 && r.x < camX + VWv + 20) ctx.drawImage(FIJ.rosa, r.x - 16, r.y - 16, 32, 32);
     // Monedas grandes: doble de grandes, flotan y con halo que respira (se ven desde lejos)
     for (const g of s.grandes) {
-      if (g.tomada || g.x < camX - 48 || g.x > camX + VW + 48) continue;
+      if (g.tomada || g.x < camX - 48 || g.x > camX + VWv + 48) continue;
       const flot = Math.sin(s.tiempo / 12 + g.x / 60) * 4;
       const pulso = 0.5 + 0.5 * Math.sin(s.tiempo / 8);
       ctx.save();
@@ -407,7 +467,7 @@
 
     // Enemigos
     for (const e of s.enemigos) {
-      if (e.estado === "muerto" || e.x < camX - 40 || e.x > camX + VW + 40) continue;
+      if (e.estado === "muerto" || e.x < camX - 40 || e.x > camX + VWv + 40) continue;
       const fr = Math.floor(e.t / 12) % 2, SZ = 40;
       let sp, top;
       if (e.tipo === "gelatina") { sp = e.estado === "aplastado" ? FIJ.gelatinaPlana : (fr ? FIJ.gelatinaB : FIJ.gelatinaA); top = e.y + e.h - SZ; }
@@ -450,7 +510,7 @@
 
     // Chispas al recoger monedas, rosas o activar un punto de control
     for (const c of s.chispas) {
-      if (c.x < camX - 20 || c.x > camX + VW + 20) continue;
+      if (c.x < camX - 20 || c.x > camX + VWv + 20) continue;
       ctx.globalAlpha = Math.max(0, Math.min(1, c.vida / 20));
       ctx.fillStyle = c.color;
       const tam = c.vida > 16 ? 4 : 2;
@@ -621,15 +681,78 @@
   }
   function comenzar() { ocultarCapa(); fase = "jugando"; arrancar(); }
 
+  // ============================================================
+  //  FASE 2.19 (§2) — PANTALLA COMPLETA DEL JUEGO
+  //  · Dentro de pantalla completa (o de la vista ampliada de
+  //    respaldo) la barra inferior se oculta y de ella solo
+  //    sobrevive «Pausa», discreto y superpuesto. Todo lo que esa
+  //    barra dejaba (sonido, elegir nivel, modo celular…) vive
+  //    ahora DENTRO de la pausa: configuración, sonido, controles,
+  //    reanudar y salir.
+  //  · <Esc> en pantalla completa es del navegador (sale de
+  //    pantalla completa) y NO pausa: igual que en la vista
+  //    ampliada. La pausa sigue con «P» o con el botón discreto.
+  // ============================================================
+  function hayPantallaJuego() {
+    const j = document.getElementById("juego");
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    return !!((fs && fs === j) || (window.PANTALLA && PANTALLA.ampliado()));
+  }
+  function salirPantallaJuego() { if (hayPantallaJuego() && window.PANTALLA) PANTALLA.salir(); }
+  let refrescarJBtn = function () {};   // se conecta en iniciar() (FASE 2.19 §2)
+
+  function abrirAjustes() {
+    const d = document.getElementById("en-ajustes-dialog");
+    if (!d || d.open) return;
+    if (typeof d.showModal === "function") { try { d.showModal(); return; } catch (e) { /* seguir */ } }
+    d.setAttribute("open", "");
+  }
+
+  function listaControles() {
+    const k = (t) => el("kbd", { texto: t });
+    const li = (partes) => el("li", {}, partes);
+    return el("ul", { clase: "controles-ayuda" }, [
+      li([k("←"), " ", k("→"), " mover"]),
+      li([k("↑"), " o ", k("Espacio"), " saltar"]),
+      li([k("↓"), " agacharse"]),
+      li([k("Shift"), " correr"]),
+      li([k("X"), " disparar"]),
+      li([k("P"), " o ", k("Escape"), " pausa"])
+    ]);
+  }
+
   function pausar() {
     if (fase !== "jugando") return;
     fase = "pausa"; parar(); soltarTeclas();
+    const cajaCtr = el("div", { clase: "controles-caja", hidden: true }, [listaControles()]);
+    const bCtr = boton("Controles", () => {
+      cajaCtr.hidden = !cajaCtr.hidden;
+      bCtr.setAttribute("aria-expanded", String(!cajaCtr.hidden));
+    }, true);
+    bCtr.setAttribute("aria-expanded", "false");
+    const bSon = boton("Sonido: " + (AU.on ? "sí" : "no"), () => {
+      AU.on = !AU.on; APP.ponerDato("sonido", AU.on); pintarBotonSonido();
+      bSon.textContent = "Sonido: " + (AU.on ? "sí" : "no");
+      bSon.setAttribute("aria-pressed", String(AU.on));
+      if (AU.on) SFX.moneda();
+    }, true);
+    bSon.setAttribute("aria-pressed", String(AU.on));
     mostrarCapa([
       el("h3", { texto: "Pausa" }),
-      el("div", { clase: "fila-botones" }, [boton("Continuar", reanudar), boton("Reiniciar nivel", reiniciar, true), boton("Elegir nivel", salir, true)])
+      el("div", { clase: "fila-botones" }, [
+        boton("Continuar", reanudar),
+        bSon,
+        bCtr,
+        boton("Configuración", abrirAjustes, true),
+        boton("Reiniciar nivel", reiniciar, true),
+        boton("Elegir nivel", salir, true),
+        hayPantallaJuego() ? boton("Salir de pantalla completa", () => { salirPantallaJuego(); reanudar(); }, true) : null
+      ]),
+      cajaCtr
     ]);
+    refrescarJBtn();
   }
-  function reanudar() { if (fase !== "pausa") return; ocultarCapa(); fase = "jugando"; arrancar(); }
+  function reanudar() { if (fase !== "pausa") return; ocultarCapa(); fase = "jugando"; arrancar(); refrescarJBtn(); }
 
   function mostrarDerrota() {
     soltarTeclas();
@@ -723,17 +846,24 @@
     const def = defPropio || NIVELES[i] || NIVELES[0];
     tema = def.tema; rec = recursosTema(tema);
     s = M.crear(def);
-    cam = Math.max(0, Math.min(s.mundo - VW, s.j.x - VW / 2));
+    // FASE 2.19.1 (§1): el juego pasa a ocupar toda la ventana; la
+    // maqueta cambia, así que se vuelve a medir el hueco antes de
+    // dibujar (el nivel se ancla abajo y la cámara usa esa medida).
+    document.body.classList.add("en-juego");
     finT = 0; fase = "listo"; parar(); soltarTeclas(); ocultarCapa();
     if (MUS()) MUS().pausar();
     $("#mundo-menu").hidden = true; $("#juego").hidden = false;
+    med.pend = true; medir();            // ya con la caja real de #juego visible
+    cam = Math.max(0, Math.min(s.mundo - med.bw, s.j.x - med.bw / 2));
     construirHUD(); actualizarHUD();
     dibujar();
     pantallaListo();
   }
   function salir() {
+    salirPantallaJuego();                 // FASE 2.19: nada de pantalla completa «colgada»
     parar(); fase = "menu"; soltarTeclas(); ocultarCapa();
     prop = null;
+    document.body.classList.remove("en-juego");   // FASE 2.19.1: vuelve la página normal
     if (MUS()) MUS().reanudar();
     $("#juego").hidden = true; $("#mundo-menu").hidden = false;
     pintarNiveles(); pintarSkins(); pintarGrandes();
@@ -745,7 +875,13 @@
   function activo() { return APP.actual() === "mundo" && fase === "jugando"; }
   window.addEventListener("keydown", (e) => {
     if (!(APP.actual() === "mundo") || e.ctrlKey || e.metaKey || e.altKey) return;
-    if ((e.key === "p" || e.key === "P" || e.key === "Escape") && (fase === "jugando" || fase === "pausa")) { e.preventDefault(); if (fase === "jugando") pausar(); else reanudar(); return; }
+    if ((e.key === "p" || e.key === "P" || e.key === "Escape") && (fase === "jugando" || fase === "pausa")) {
+      // FASE 2.19 (§2): en pantalla completa <Esc> es del navegador
+      // (sale de pantalla completa) y NO pausa, igual que en la vista
+      // ampliada. Para pausar está «P» o el botón discreto de pausa.
+      if (e.key === "Escape" && hayPantallaJuego()) return;
+      e.preventDefault(); if (fase === "jugando") pausar(); else reanudar(); return;
+    }
     const k = MAPA[e.key];
     if (k && fase === "jugando") { e.preventDefault(); K[k] = true; }
   });
@@ -770,15 +906,55 @@
     iniciar() {
       pintarNiveles(); pintarSkins(); pintarGrandes(); conectarTactil();
       $("#juego-pausa").addEventListener("click", () => { if (fase === "jugando") pausar(); else if (fase === "pausa") reanudar(); });
+      // FASE 2.19 (§2): botón discreto de pausa superpuesto. Solo se
+      // muestra cuando el JUEGO está a pantalla completa (o en la vista
+      // ampliada de respaldo), que es cuando la barra inferior se oculta.
+      const jb = $("#j-btn-pausa");
+      refrescarJBtn = () => {
+        // FASE 2.19.1 (§1/§3): el botón discreto de pausa se ve SIEMPRE
+        // que se juega (en ventana ya no existe la barra inferior), y la
+        // clase `en-fs` marca pantalla completa o vista ampliada: en ese
+        // caso el escenario vuelve a su proporción de siempre (1.923) y
+        // se retira el botón ⛶, cuya salida vive dentro de la pausa.
+        const enJ = document.body.classList.contains("en-juego");
+        const fs = hayPantallaJuego();
+        document.body.classList.toggle("en-fs", fs);
+        if (!jb) return;
+        const ver = fs || enJ;
+        jb.hidden = !ver;
+        jb.setAttribute("aria-expanded", String(ver && fase === "pausa"));
+      };
+      if (jb) jb.addEventListener("click", () => { if (fase === "jugando") pausar(); else if (fase === "pausa") reanudar(); });
+      document.addEventListener("fullscreenchange", refrescarJBtn);
+      document.addEventListener("webkitfullscreenchange", refrescarJBtn);
+      // La vista ampliada no dispara fullscreenchange: se observa la clase.
+      if (window.MutationObserver) {
+        new MutationObserver(refrescarJBtn).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      }
+      // FASE 2.19.1 (§1): si el hueco cambia (resize, orientación,
+      // pantalla completa) se vuelve a medir la ventana lógica en el
+      // siguiente dibujo; así los fondos y las estrellas se rehacen a
+      // la medida justa y el escenario sigue llenando la pantalla.
+      if (window.ResizeObserver && $("#lienzo")) {
+        const ro = new ResizeObserver(() => { med.pend = true; });
+        ro.observe($("#lienzo"));
+        med.ro = ro;
+      }
+      refrescarJBtn();
       $("#juego-salir").addEventListener("click", salir);
       pintarBotonSonido();
       $("#juego-sonido").addEventListener("click", () => { AU.on = !AU.on; APP.ponerDato("sonido", AU.on); pintarBotonSonido(); if (AU.on) SFX.moneda(); });
     },
     mostrar() {
       if (fase === "menu") { pintarNiveles(); pintarSkins(); pintarGrandes(); }
-      else if (fase === "jugando") pausar();      // al volver, queda en pausa hasta que ella decida continuar
+      else {
+        // FASE 2.19.1: se vuelve de otra sección con la partida viva:
+        // el juego recupera toda la ventana (luego queda en pausa).
+        document.body.classList.add("en-juego"); med.pend = true;
+        if (fase === "jugando") pausar();      // al volver, queda en pausa hasta que ella decida continuar
+      }
     },
-    ocultar() { if (fase === "jugando") pausar(); parar(); soltarKeys(); if (MUS()) MUS().reanudar(); }
+    ocultar() { salirPantallaJuego(); document.body.classList.remove("en-juego"); if (fase === "jugando") pausar(); parar(); soltarKeys(); if (MUS()) MUS().reanudar(); }
   });
 
   // Si hay música sonando, se pausa mientras se está en el mundo del juego
@@ -788,6 +964,8 @@
   window.JUEGO = { iniciarNivel, salir, comenzar, K, estado: () => s, fase: () => fase, bucleActivo: () => !!rafId, pausar, reanudar,
                    // FASE 2.18 (§3): vista previa de mapas para el editor de niveles
                    pintarPreview,
+                   // FASE 2.19.1 (§1): ventana lógica con la que se dibuja (para pruebas)
+                   medida: () => ({ bw: med.bw, bh: med.bh, esc: med.esc, vy0: med.vy0 }),
                    // La definición que se está jugando (oficial o propia del editor)
                    jugando: () => defJugada(), esPropio: () => !!prop };   // para pruebas
 })();

@@ -259,11 +259,12 @@
 
   // arrastres de las herramientas
   let marquesina = null;             // {c1,f1,c2,f2} mientras se selecciona
-  let selModo = null;                // "marquesina" | "mover"
+  let selModo = null;                // "pendiente" | "marquesina" | "mover"
   let selOrigen = null;              // celda donde empezó el arrastre de mover
   let moverHasta = null;             // celda bajo el ratón al mover
   let clicLimpio = false;            // la marquesina no se ha movido todavía
   let marquesinaModo = null;         // FASE 2.17: "new" | "add" | "quit" (marquesina)
+  let selAccion = null;              // FASE 2.19 (§4): qué haría un clic suelto
   let geom = null;                   // {c1,f1,c2,f2} de línea/rectángulo en curso
 
   let panel, paleta, lienzo, selNiv, estadoEl, salida, btnVolver;
@@ -632,18 +633,36 @@
         }
       });
     }
-    // marquesina de selección múltiple
-    if (marquesina) {
+    // marquesina de selección múltiple (FASE 2.19 §4: solo mientras
+    // se arrastra de verdad; el recuadro lleva recuento visible)
+    if (marquesina && selModo === "marquesina") {
       const a = Math.min(marquesina.c1, marquesina.c2), b = Math.max(marquesina.c1, marquesina.c2);
       const t = Math.min(marquesina.f1, marquesina.f2), u = Math.max(marquesina.f1, marquesina.f2);
       // FASE 2.17: verde = añade, rojo = quita, amarillo = reemplaza
-      ctx.strokeStyle = marquesinaModo === "add" ? "rgba(120,235,150,.95)"
+      const tono = marquesinaModo === "add" ? "rgba(120,235,150,.95)"
         : marquesinaModo === "quit" ? "rgba(255,120,120,.95)"
         : "rgba(255,235,120,.95)";
+      ctx.save();
+      ctx.strokeStyle = tono;
       ctx.lineWidth = 2;
       ctx.setLineDash([7, 5]);
       ctx.strokeRect(a * T + 1, t * T + 1, (b - a + 1) * T - 2, (u - t + 1) * T - 2);
       ctx.setLineDash([]);
+      // FASE 2.19 (§4): cuántos objetos (también los apilados) hay dentro
+      const n = cuentaMarquesina(marquesina);
+      const txt = (marquesinaModo === "add" ? "+" : marquesinaModo === "quit" ? "−" : "") + n;
+      ctx.font = "bold 12px monospace";
+      ctx.textBaseline = "top";
+      const ancho = ctx.measureText(txt).width + 8;
+      const bx = Math.max(2, Math.min(a * T + 2, lienzo.width - ancho - 2));
+      const by = Math.max(2, t * T - 16);
+      ctx.fillStyle = "rgba(8,10,18,.9)";
+      ctx.fillRect(bx, by, ancho, 15);
+      ctx.strokeStyle = tono; ctx.lineWidth = 1;
+      ctx.strokeRect(bx + .5, by + .5, ancho - 1, 14);
+      ctx.fillStyle = tono;
+      ctx.fillText(txt, bx + 4, by + 1);
+      ctx.restore();
     }
     // fantasma de la línea / rectángulo que se está trazando
     if (geom) {
@@ -867,6 +886,7 @@
     }
     herramienta = h;
     marquesina = null; marquesinaModo = null; selModo = null; geom = null;
+    selAccion = null; selOrigen = null; moverHasta = null;   // FASE 2.19 (§4)
     document.querySelectorAll("#ed-herr button, #ed-herr-osc button").forEach((b) =>
       b.classList.toggle("on", b.dataset.her === h));
     lienzo.style.cursor = (h === "seleccion") ? "pointer" : "crosshair";
@@ -1348,49 +1368,69 @@
     pedirPintar();
   }
 
+  // FASE 2.19 (§4): recuento de la marquesina en la barra de estado,
+  // con lo que va a pasar al soltar (reemplazar, añadir o quitar).
+  function cuentaMarquesina(m) {
+    const a = Math.min(m.c1, m.c2), b = Math.max(m.c1, m.c2);
+    const t = Math.min(m.f1, m.f2), u = Math.max(m.f1, m.f2);
+    return HERR.seleccionarRect(objetos, a, t, b, u).length;
+  }
+  function avisoMarquesina() {
+    if (selModo !== "marquesina" || !marquesina) return;
+    const n = cuentaMarquesina(marquesina);
+    mostrar("ed-estado ed-aviso", "▭ marquesina: " + n +
+      (n === 1 ? " objeto" : " objetos") +
+      (marquesinaModo === "add" ? " · se AÑADEN a la selección"
+        : marquesinaModo === "quit" ? " · se QUITAN de la selección"
+        : " · se REEMPLAZA la selección"));
+  }
+
+  /* ============================================================
+     FASE 2.19 (§4) — SELECCIÓN RECTANGULAR REAL
+     ------------------------------------------------------------
+     El ratón ya decide al ARRASTRAR, no al pulsar: el arrastre
+     empieza en CUALQUIER celda —vacía o ocupada— y levanta la
+     marquesina. Un clic suelto conserva el significado de siempre
+     (elegir, añadir con modificador, quitar, ciclo por la pila o
+     vaciar), y arrastrar desde una celda cuyo objeto YA está
+     elegido sigue moviendo el grupo (§5). La marquesina lleva
+     recuento visible de lo que abarca (también lo apilado).
+     ============================================================ */
   function iniciarSeleccion(p, e) {
     const pila = pilaDe(p.c, p.f);
     const obj = pila.length ? pila[pila.length - 1] : null;
     const mod = !!(e.shiftKey || e.ctrlKey || e.metaKey);   // FASE 2.17
+    selOrigen = p; moverHasta = p;
+    selModo = "pendiente"; clicLimpio = true;
+    marquesina = { c1: p.c, f1: p.f, c2: p.c, f2: p.f };
+    marquesinaModo = (e.ctrlKey || e.metaKey) ? "quit" : (e.shiftKey ? "add" : "new");
     // FASE 2.17: con modificador, clic sobre un ya elegido → QUITARLO
-    if (obj && mod && seleccion.some((x) => x.id === obj.id)) {
-      fijarSeleccion(seleccion.filter((x) => x.id !== obj.id));
-      return;
-    }
-    if (obj && seleccion.length === 1 && seleccion[0].id === obj.id && pila.length > 1) {
-      // clic sobre el elegido de una celda apilada → al soltar, el siguiente
-      selModo = "ciclo"; selOrigen = p; moverHasta = p;
-      return;
-    }
-    if (obj && seleccion.some((x) => x.id === obj.id)) {
-      selModo = "mover"; selOrigen = p; moverHasta = p;      // arrastrar lo ya seleccionado → mover
-    } else if (obj) {
-      fijarSeleccion(mod ? seleccion.concat([obj]) : [obj]);
-      selModo = null;
-    } else {
-      if (!mod && seleccion.length) fijarSeleccion([]);
-      selModo = "marquesina"; clicLimpio = true;
-      marquesina = { c1: p.c, f1: p.f, c2: p.c, f2: p.f };
-      marquesinaModo = (e.ctrlKey || e.metaKey) ? "quit" : (e.shiftKey ? "add" : "new");
-      pedirPintar();
-    }
+    if (obj && mod && seleccion.some((x) => x.id === obj.id)) selAccion = "quitar";
+    else if (obj && seleccion.length === 1 && seleccion[0].id === obj.id && pila.length > 1) selAccion = "ciclo";
+    else if (obj && seleccion.some((x) => x.id === obj.id)) selAccion = "mover";
+    else if (obj) selAccion = mod ? "anadir" : "elegir";
+    else selAccion = mod ? "nada" : "vacio";
+    pedirPintar();
   }
 
   function moverSeleccion(p, e) {
+    // FASE 2.19 (§4): el arrastre acaba de empezar → marquesina (o
+    // mover el grupo si el arranque era un objeto ya elegido).
+    if (selModo === "pendiente" && selOrigen &&
+        (p.c !== selOrigen.c || p.f !== selOrigen.f)) {
+      if (selAccion === "mover" || selAccion === "ciclo") { selModo = "mover"; moverHasta = p; return; }
+      selModo = "marquesina"; clicLimpio = false;           // sigue abajo: rectángulo real
+    }
     if (selModo === "marquesina" && marquesina) {
       if (e) {                                   // FASE 2.17: el modificador decide sumar/quitar
         const m = (e.ctrlKey || e.metaKey) ? "quit" : (e.shiftKey ? "add" : "new");
-        if (m !== marquesinaModo) { marquesinaModo = m; pedirPintar(); }
+        if (m !== marquesinaModo) { marquesinaModo = m; avisoMarquesina(); pedirPintar(); }
       }
       if (marquesina.c2 !== p.c || marquesina.f2 !== p.f) {
         clicLimpio = false;
         marquesina.c2 = p.c; marquesina.f2 = p.f;
+        avisoMarquesina();
         pedirPintar();
-      }
-    } else if (selModo === "ciclo") {
-      // arrastrar en vez de clic: se pasa a mover (FASE 2.9)
-      if (selOrigen && (p.c !== selOrigen.c || p.f !== selOrigen.f)) {
-        selModo = "mover"; moverHasta = p;
       }
     } else if (selModo === "mover") {
       moverHasta = p;
@@ -1399,12 +1439,38 @@
   }
 
   function finalizarSeleccion(p, e) {
-    if (selModo === "ciclo") {                        // FASE 2.9: clic sin arrastrar
-      const pila = pilaDe(selOrigen.c, selOrigen.f);
-      const sig = siguienteEn(pila, seleccion[0]);
-      if (sig) fijarSeleccion([sig]);
+    // FASE 2.19 (§4): clic suelto (sin cambiar de celda) → el
+    // significado de siempre; el recuadro no llega a dibujarse.
+    if (selModo === "pendiente") {
+      const q = selOrigen || p;
+      const pila = pilaDe(q.c, q.f);
+      const obj = pila.length ? pila[pila.length - 1] : null;
+      const acc = selAccion;
       selModo = null; selOrigen = null; moverHasta = null;
-      pedirPintar();
+      marquesina = null; marquesinaModo = null; selAccion = null; clicLimpio = true;
+      if (acc === "ciclo") {
+        const sig = obj ? siguienteEn(pila, seleccion[0]) : null;   // FASE 2.9
+        if (sig) fijarSeleccion([sig]);
+        pedirPintar();
+        return;
+      }
+      if (acc === "quitar") {
+        if (obj) fijarSeleccion(seleccion.filter((x) => x.id !== obj.id));
+        pedirPintar();
+        return;
+      }
+      if (acc === "anadir") {
+        if (obj && !seleccion.some((x) => x.id === obj.id)) fijarSeleccion(seleccion.concat([obj]));
+        pedirPintar();
+        return;
+      }
+      if (acc === "elegir") { fijarSeleccion(obj ? [obj] : []); pedirPintar(); return; }
+      if (acc === "vacio") {
+        if (seleccion.length) fijarSeleccion([]);            // hueco: se vacía, sin errores
+        pedirPintar();
+        return;
+      }
+      pedirPintar();                                         // "mover" o "nada": no toca nada
       return;
     }
     if (selModo === "marquesina" && marquesina) {
@@ -1420,10 +1486,14 @@
           const ya = new Set(seleccion.map((o) => o.id));
           fijarSeleccion(seleccion.concat(elegidos.filter((o) => !ya.has(o.id))));
         } else {
-          fijarSeleccion(elegidos);
+          fijarSeleccion(elegidos);                           // área vacía = selección vacía
         }
+        mostrar("ed-estado ed-bien", "▭ " + elegidos.length +
+          (elegidos.length === 1 ? " objeto(s) en la marquesina" : " objetos en la marquesina") +
+          (seleccion.length ? " · " + seleccion.length + " elegidos" : ""));
       }
       marquesina = null; marquesinaModo = null; selModo = null;
+      selOrigen = null; moverHasta = null; selAccion = null; clicLimpio = true;
       pedirPintar();
       return;
     }
@@ -1440,6 +1510,7 @@
         }
       }
       selModo = null; selOrigen = null; moverHasta = null;
+      marquesina = null; marquesinaModo = null; selAccion = null;
       baseSucia = true;
       refrescarInspector(); pintarLienzo(); actualizarEstado();
     }
@@ -1663,6 +1734,133 @@
     mostrar("ed-estado ed-bien",
       (h ? "↔" : "↕") + " grupo volteado en " + (h ? "horizontal" : "vertical") +
       (dirs ? " · dir de " + dirs + " invertida" : "") +
+      (choques ? " · " + choques + " chocaban: se han apilado ENCIMA (ordena a mano si quieres)" : ""));
+    return true;
+  }
+
+  // ------------------------------------------------------------
+  // FASE 2.19 (§5): GIRAR la selección 90° (sentido horario)
+  // ------------------------------------------------------------
+  // Solo los tipos con una orientación de 4 posiciones (`dir` de 0
+  // a 3: 0↑ 1→ 2↓ 3←) se pueden girar; aquí es el bloque impulsor.
+  // La cinta solo admite dirección horizontal y el resto no se
+  // orienta, así que si ALGUNO de los elegidos no admite el giro NO
+  // se cambia NADA: se avisa en vez de dejar el grupo a medias (§5).
+  // El rectángulo del grupo gira 90° sobre su centro DENTRO de la
+  // cuadrícula y `dir` avanza un paso. Si el giro saldría del mapa
+  // tampoco se toca nada; si el destino ya tiene a alguien que no
+  // se mueve, se apila ENCIMA (regla 2.9) y se avisa. UNA sola
+  // acción de deshacer/rehacer.
+  function giraDir4(v) { return ((Math.round(v) % 4) + 4) % 4; }
+  function tipoGira(o) {
+    const def = NIV.TIPOS_OBJETO[o.tipo];
+    const p = def && def.props && def.props.find((x) => x.k === "dir");
+    return !!(p && p.min === 0 && p.max === 3);              // 4 direcciones reales
+  }
+
+  function girarSeleccion() {
+    if (!seleccion.length) {
+      mostrar("ed-estado ed-aviso", "✋ selección vacía: elige objetos antes de girar");
+      return false;
+    }
+    const malos = seleccion.filter((o) => !tipoGira(o));
+    if (malos.length) {
+      const tipos = Array.from(new Set(malos.map((o) => NIV.nombreDe(o) || o.tipo)));
+      mostrar("ed-estado ed-aviso", "✖ " + malos.length + " de " + seleccion.length +
+        " objeto(s) no se pueden girar (" + tipos.join(", ") + ") · NO se ha cambiado nada");
+      return false;
+    }
+    let cMin = Infinity, cMax = -Infinity, fMin = Infinity, fMax = -Infinity;
+    for (const o of seleccion) {
+      if (o.col < cMin) cMin = o.col;
+      if (o.col > cMax) cMax = o.col;
+      if (o.fila < fMin) fMin = o.fila;
+      if (o.fila > fMax) fMax = o.fila;
+    }
+    // 90° horario sobre el centro del rectángulo (siempre celdas enteras)
+    const destino = (o) => ({ c: cMin + (fMax - o.fila), f: fMin + (o.col - cMin) });
+    // Fuera del mapa: no se toca NADA (así no hay cambios a medias)
+    const fuera = seleccion.filter((o) => { const p = destino(o);
+      return p.c < 0 || p.c >= cols || p.f < 0 || p.f >= filas.length; });
+    if (fuera.length) {
+      mostrar("ed-estado ed-aviso", "✖ el giro saldría del mapa (" + fuera.length +
+        " celda(s)) · muévelo hacia el centro y vuelve a girar");
+      return false;
+    }
+    const elegidos = new Set(seleccion.map((o) => o.id));
+
+    // ---- FASE 2.18 (§3): MODO MUNDO (una celda = un bloque) ----
+    if (esMundo()) {
+      const mias = new Set(seleccion.map((o) => o.col + "," + o.fila));
+      const ajenas = new Set();
+      objetos.forEach((o) => { const k = o.col + "," + o.fila; if (!mias.has(k)) ajenas.add(k); });
+      const cabe = (p) => p.c >= 0 && p.c < cols && p.f >= 0 && p.f < filas.length &&
+                          !ajenas.has(p.c + "," + p.f);
+      const queda = new Set();
+      seleccion.forEach((o) => { const p = destino(o); if (!cabe(p)) queda.add(o); });
+      let hay = true;
+      while (hay) {
+        hay = false;
+        for (const o of seleccion) {
+          if (queda.has(o)) continue;
+          const p = destino(o);
+          if (seleccion.some((x) => x !== o && queda.has(x) && x.col === p.c && x.fila === p.f)) {
+            queda.add(o); hay = true;
+          }
+        }
+      }
+      const antesM = hist.cuantos();
+      let quietos = 0;
+      hist.ejecutar("girar 90°", () => {
+        const tmp = filas.map((f) => f.slice());
+        seleccion.forEach((o) => { tmp[o.fila][o.col] = "."; });
+        seleccion.forEach((o) => {
+          const p = destino(o);
+          if (queda.has(o)) { tmp[o.fila][o.col] = o.simbolo; return; }
+          tmp[p.f][p.c] = o.simbolo;
+          o.col = p.c; o.fila = p.f;
+        });
+        filas = tmp;
+        quietos = queda.size;
+      });
+      if (hist.cuantos() === antesM) {
+        mostrar("ed-estado ed-aviso", "⟳ nada que girar ahí");
+        return false;
+      }
+      sincronizar();
+      baseSucia = true; refrescarInspector(); pintarLienzo(); actualizarEstado();
+      mostrar("ed-estado ed-bien", "⟳ grupo girado 90°" +
+        (quietos ? " · " + quietos + " celda(s) ocupadas: esos bloques se quedan donde estaban" : ""));
+      return true;
+    }
+
+    const antes = hist.cuantos();
+    let choques = 0, dirs = 0;
+    hist.ejecutar("girar 90°", () => {
+      // 1) la orientación no depende de la posición: se gira primero
+      for (const o of seleccion) {
+        const v = NIV.valorProp(o, "dir");
+        const nv = giraDir4(v + 1);                          // 90° = un paso más
+        if (nv !== v) { o.propiedades = o.propiedades || {}; o.propiedades.dir = nv; dirs++; }
+      }
+      // 2) celdas: la base del grupo se mueve primero para conservar
+      //    su sitio en la pila del destino (misma regla que voltear)
+      const movidos = seleccion.slice().sort((a, b) => (a.orden || 0) - (b.orden || 0));
+      for (const o of movidos) {
+        const p = destino(o);
+        const ajenos = objetos.some((x) => x.col === p.c && x.fila === p.f && !elegidos.has(x.id));
+        if (ajenos) choques++;
+        HERR.moverObjeto(filas, objetos, o, p.c, p.f);
+      }
+    });
+    if (hist.cuantos() === antes) {
+      mostrar("ed-estado ed-aviso", "⟳ nada que girar ahí");
+      return false;
+    }
+    sincronizar();
+    baseSucia = true; refrescarInspector(); pintarLienzo(); actualizarEstado();
+    mostrar("ed-estado ed-bien", "⟳ grupo girado 90° (horario)" +
+      (dirs ? " · dir de " + dirs + " girada" : "") +
       (choques ? " · " + choques + " chocaban: se han apilado ENCIMA (ordena a mano si quieres)" : ""));
     return true;
   }
@@ -2253,7 +2451,8 @@
     if (!esMundo() && !niv) niv = 1;
     hist.limpiar();
     portapapeles = [];                    // los símbolos no cruzan de juego
-    marquesina = null; selModo = null; geom = null; avisoCapa = false;
+    marquesina = null; marquesinaModo = null; selModo = null; geom = null; avisoCapa = false;
+    selAccion = null; selOrigen = null; moverHasta = null;   // FASE 2.19 (§4)
     if (esMundo()) { selBosque = sel; sel = "@"; }       // atajo útil en Mundo
     else sel = selBosque || "#";
     const he = HERRAMIENTAS.find((x) => x.id === herramienta);
@@ -3771,6 +3970,7 @@
       '  <div class="ed-fila-btn">' +
       '    <button type="button" id="ed-voltear-h" class="ed-btn" title="Voltear la selección en horizontal (tecla X)">⇋ Voltear H</button>' +
       '    <button type="button" id="ed-voltear-v" class="ed-btn" title="Voltear la selección en vertical (tecla Y)">⇅ Voltear V</button>' +
+      '    <button type="button" id="ed-girar" class="ed-btn" title="Girar la selección 90° en sentido horario (tecla R)">⟳ Girar 90°</button>' +
       "  </div>" +
       // ---- FASE 2.12.2/2.12.3/2.15: CATÁLOGO (4 secciones) ----
       '  <h3 id="ed-h3-cat">Catálogo <span id="ed-cat-cuenta" class="ed-mini"></span></h3>' +
@@ -4133,6 +4333,8 @@
     // FASE 2.17: voltear la selección (grupo)
     document.getElementById("ed-voltear-h").addEventListener("click", () => voltearSeleccion("h"));
     document.getElementById("ed-voltear-v").addEventListener("click", () => voltearSeleccion("v"));
+    // FASE 2.19 (§5): girar 90° el grupo (solo tipos con 4 direcciones)
+    document.getElementById("ed-girar").addEventListener("click", girarSeleccion);
 
     // --- FASE 2.10.2: panel de la CAPA DE OSCURIDAD ---
     const oscEsc = (id, fn) => {
@@ -4233,6 +4435,11 @@
         if (seleccion.length) { e.preventDefault(); voltearSeleccion(k === "x" ? "h" : "v"); }
         return;
       }
+      // FASE 2.19 (§5): girar 90° la selección (R)
+      if (k === "r") {
+        if (seleccion.length) { e.preventDefault(); girarSeleccion(); }
+        return;
+      }
       if (k === "delete" || k === "backspace") {
         if (seleccion.length) { e.preventDefault(); borrarSeleccion(); }
         return;
@@ -4307,6 +4514,8 @@
     copiarSeleccion,
     pegarPortapapeles,
     voltear: voltearSeleccion,               // FASE 2.17
+    girar: girarSeleccion,                   // FASE 2.19 (§5)
+    tipoGira: (id) => { const o = NIV.objetoPorId(nivel(), id); return !!o && tipoGira(o); },
 
     // ---- FASE 2.18 (§3): MODO MUNDO (el mismo editor) ----
     modo: () => modo,

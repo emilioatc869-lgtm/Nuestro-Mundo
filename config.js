@@ -223,7 +223,13 @@ window.CONFIG = {
   // y Azul (skin 4). Las rutas sin ".png" cargan el set completo de 6 poses + retrato.
   // (la skin 2 de ella, la roja, queda reservada para el futuro mundo del bosque).
   skinsJugador:  [ { nombre: "Ranger", archivo: "ranger" }, { nombre: "Clásico", archivo: "" }, { nombre: "Rojo", archivo: "skins/el-2" } ],
-  skinsPrincesa: [ { nombre: "Lila", archivo: "" }, { nombre: "Verde", archivo: "skins/ella-verde.png" }, { nombre: "Azul", archivo: "skins/ella-azul" } ],
+  // FASE 2.19 (§3): la 2.ª variante femenina («Verde») queda RETIRADA de las
+  // opciones seleccionables: era un PNG único (sin poses, tono de piel más
+  // oscuro que el resto del reparto y sin coherencia entre animaciones). El
+  // fichero imagenes/personajes/skins/ella-verde.png NO se borra y quien la
+  // tenía elegida vuelve a la PRIMERA variante (migración en personajes.js).
+  // La primera («Lila», set completo de 7 poses) es ahora la predeterminada.
+  skinsPrincesa: [ { nombre: "Lila", archivo: "" }, { nombre: "Azul", archivo: "skins/ella-azul" } ],
 
   /* ============================================================
      JUEGO NUEVO 1 — ATRAPAR CORAZONES (arcade de reflejos)

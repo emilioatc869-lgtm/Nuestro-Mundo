@@ -58,12 +58,24 @@
 
   // ---------- selección ----------
   function lista(tipo) { return LISTAS[tipo] || LISTAS.hombre; }
+  // FASE 2.19 (§3): por defecto la PRIMERA variante femenina («Lila», el set
+  // completo de 7 poses con tono de piel uniforme en todas). La 2.ª («Verde»)
+  // se retiró de CFG.skinsPrincesa: quien la tenía guardada (skinP = 1)
+  // vuelve a la primera, y quien tenía la «Azul» (antes índice 2) pasa a la 1.
+  // `skinPv` deja constancia de que la migración ya se hizo, para no volver a
+  // tocar un valor ya corregido. Los efectos de magia (chispas, orbe y estela)
+  // NO dependen de la skin: siguen saliendo en bosque-juego igual que antes.
+  function migrarSkinP() {
+    if (APP.dato("skinPv", false)) return;
+    const v = APP.dato("skinP", 0);
+    if (v === 1) APP.ponerDato("skinP", 0);          // «Verde» retirada → 1.ª
+    else if (v > 1) APP.ponerDato("skinP", v - 1);   // «Azul» (2) → 1
+    APP.ponerDato("skinPv", true);
+  }
   function indice(tipo) {
     const l = lista(tipo);
-    // ETAPA 6: la princesa usa por defecto la skin 2 («Verde», un PNG de una
-    // sola imagen y por tanto sin poses distintas): por eso sus acciones se
-    // muestran con efectos de magia (chispas, orbe y estela) en bosque-juego.
-    const def = tipo === "princesa" ? 1 : 0;
+    const def = 0;
+    if (tipo === "princesa") migrarSkinP();
     return Math.min(APP.dato(CLAVE[tipo] || "skinJ", def), l.length - 1);
   }
   function elegir(tipo, i) { APP.ponerDato(CLAVE[tipo] || "skinJ", i); }
