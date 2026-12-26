@@ -264,6 +264,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px clamp(16px, 3vw, 28px) 3
 .polaroid:hover, .polaroid:focus-visible { transform: rotate(0) translateY(-3px); }
 .polaroid .marco { display: block; aspect-ratio: 3 / 4; overflow: hidden; background: var(--lavanda); }
 .polaroid .marco img { width: 100%; height: 100%; object-fit: cover; }
+/* FASE 2.19.2: fotos y vídeos añadidos desde el dispositivo */
+.polaroid .marco video { display: block; width: 100%; height: 100%; object-fit: cover; background: #1c1428; pointer-events: none; }
+.polaroid .video-badge { position: absolute; top: 6px; left: 6px; z-index: 1; background: rgba(41, 26, 53, .8); color: var(--blanco); font-size: .68rem; font-weight: 700; line-height: 1.5; padding: 2px 8px; border-radius: 999px; pointer-events: none; }
 .polaroid figcaption { padding: 8px 2px 10px; font-family: var(--serif); font-style: italic; font-size: 0.9rem; min-height: 40px; color: var(--violeta); }
 .polaroid .cinta { display: block; width: 54px; height: 16px; background: var(--rosa); margin: -14px auto 6px; opacity: .92; }
 .bloque-pequenos { margin: 6px 0 22px; text-align: center; }
@@ -273,6 +276,8 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px clamp(16px, 3vw, 28px) 3
 .visor { position: fixed; inset: 0; z-index: 60; background: rgba(41, 26, 53, 0.97); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; }
 .visor figure { margin: 0; text-align: center; max-width: 100%; }
 .visor img { max-height: 76vh; max-width: min(94vw, 900px); width: auto; margin: 0 auto; border: 6px solid var(--blanco); border-radius: 4px; }
+/* FASE 2.19.2: los vídeos añadidos se ven en el visor con sus controles */
+.visor video { max-height: 76vh; max-width: min(94vw, 900px); width: auto; margin: 0 auto; border: 6px solid var(--blanco); border-radius: 4px; background: #000; }
 .visor figcaption { margin-top: 10px; font-family: var(--serif); font-style: italic; color: var(--lavanda); min-height: 1.5em; }
 /* Pie del visor a dos líneas: título (siempre) + mensaje (descripcion de config) */
 .visor figcaption .v-titulo { display: block; font-weight: 700; }
@@ -429,6 +434,10 @@ body.tactil-on .tactil { align-items: flex-start; }
 .tactil button:hover, .tactil button:focus-visible { opacity: .95; }
 .tactil button.grande { width: 74px; height: 74px; background: var(--rosa); }
 .tactil button.activo { background: var(--blanco); opacity: .96; transform: scale(.96); }
+/* FASE 2.19.2: el interruptor «Correr» enseña solo su icono (🏃) para que
+   quepa entero dentro del círculo, sin desbordar ni partir el texto. Su
+   etiqueta accesible (aria-label) y su función no cambian. */
+.tactil button[data-conmutador] { font-size: 1.5rem; line-height: 1; }
 /* Cruceta a la izquierda: cuatro brazos en cruz. Las esquinas (que no
    son ningún botón) son las diagonales de un solo dedo. */
 .tactil-cruz { --cruz: 46px; display: grid; grid-template-columns: repeat(3, var(--cruz)); grid-template-rows: repeat(3, var(--cruz)); gap: 3px; }
@@ -652,6 +661,45 @@ body.en-juego:not(.en-fs) .tactil {
   bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   padding-left: calc(6px + env(safe-area-inset-left, 0px));
   padding-right: calc(6px + env(safe-area-inset-right, 0px));
+}
+
+/* ============================================================
+   FASE 2.19.2 — CELULAR A PANTALLA COMPLETA NATURAL (sin marco)
+   ------------------------------------------------------------
+   En el celular (body.tactil-on) la pantalla completa deja de ser
+   un «cuadro» 800×416 con marco lila, márgenes y bandas moradas:
+   el escenario llena TODO el ancho y TODO el alto que queda bajo
+   la HUD, de borde a borde, como un juego de Play Store.
+   · La cámara y la ventana visible se miden en el momento desde
+     js/juego.js (`medir()`): se ve más mundo y nada se deforma.
+   · En PC (sin tactil-on) se conserva intacta la proporción
+     1.923 de la FASE 2.19 (los checks de PC no cambian).
+   ============================================================ */
+body.en-juego.en-fs.tactil-on #juego {
+  padding: 0;
+  justify-content: flex-start;
+  align-items: stretch;
+  overflow: hidden;
+  background: var(--ciruela);
+}
+body.en-juego.en-fs.tactil-on #juego .lienzo-wrap {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+body.en-juego.en-fs.tactil-on #juego .lienzo-wrap.golpe { box-shadow: inset 0 0 0 3px var(--rosa); }
+body.en-juego.en-fs.tactil-on #juego #lienzo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
 }
 
 /* ---------- 6. Sorpresas ---------- */
@@ -1286,9 +1334,21 @@ html[data-en-tema="pixel"]:not([data-en-seccion="bosque"]):not([data-en-editor-b
      para pulsarlos con el dedo (ratón y táctil).
    · El editor comparte el aspecto del panel de edición del visor.
    ============================================================ */
-#alb-editar { display: block; margin: -5px auto 10px; font-size: .74rem; padding: 6px 14px; min-height: 36px; border-radius: 999px; font-weight: 700; letter-spacing: .02em; }
+/* FASE 2.19.2: la cabecera del álbum mantiene SIEMPRE la misma altura:
+   el botón «＋ Añadir foto o vídeo» solo se enseña en modo edición y, al
+   aparecer, la galería no se mueve ni cambia de tamaño. */
+.alb-cabecera { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: -5px auto 10px; min-height: 36px; }
+#alb-editar { display: block; margin: 0; font-size: .74rem; padding: 6px 14px; min-height: 36px; border-radius: 999px; font-weight: 700; letter-spacing: .02em; }
 #alb-editar.on { background: var(--rosa) !important; color: var(--ciruela) !important; border-color: var(--violeta) !important; }
-#alb-editar:focus-visible { outline: 3px solid var(--lavanda); outline-offset: 2px; }
+#alb-editar:focus-visible, #alb-anadir:focus-visible { outline: 3px solid var(--lavanda); outline-offset: 2px; }
+#alb-anadir { display: block; margin: 0; font-size: .74rem; padding: 6px 14px; min-height: 36px; border-radius: 999px; font-weight: 700; letter-spacing: .02em; }
+#alb-anadir[hidden] { display: none; }
+#alb-anadir[disabled] { opacity: .55; cursor: progress; }
+.alb-nota { margin: -6px auto 10px; text-align: center; font-size: .82rem; color: var(--lavanda); }
+.alb-nota:empty { display: none; }
+.alb-ed-prev .marco video { display: block; width: 100%; height: 100%; object-fit: cover; background: #1c1428; }
+.alb-ed-prev .marco img[hidden], .alb-ed-prev .marco video[hidden] { display: none; }
+.alb-ed-prev .marco video.arrastrando { cursor: grabbing; }
 
 #polaroids .polaroid { position: relative; }
 #polaroids .polaroid .marco { position: relative; }

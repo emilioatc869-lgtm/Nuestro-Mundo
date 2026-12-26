@@ -214,11 +214,21 @@
     <!-- 2. Nuestros recuerdos -->
     <section class="seccion" id="recuerdos" hidden>
       <h2>Nuestros recuerdos</h2>
-      <!-- FASE 2.19.1 (§4): ÚNICO botón de la cabecera del álbum. Activa y
-           desactiva el modo edición general; mientras dura, cada tarjeta
-           enseña sus controles discretos (fuera del modo, la galería sigue
-           sin ningún botón permanente por foto). -->
-      <button type="button" id="alb-editar" class="boton sec" aria-pressed="false" title="Editar las fotos del álbum">✎ Editar</button>
+      <!-- FASE 2.19.1 (§4): ÚNICO botón de la cabecera del álbum fuera del
+           modo edición. Activa y desactiva el modo edición general; mientras
+           dura, cada tarjeta enseña sus controles discretos (fuera del modo,
+           la galería sigue sin ningún botón permanente por foto).
+           FASE 2.19.2: dentro del modo edición aparece «＋ Añadir foto o
+           vídeo»: abre el selector de archivos del sistema (en PC elige
+           JPG o vídeo; en el celular abre la galería, sin `capture`). El
+           botón y la nota viven en una cabecera de altura fija para que la
+           galería no se mueva al entrar o salir del modo. -->
+      <div class="alb-cabecera">
+        <button type="button" id="alb-editar" class="boton sec" aria-pressed="false" title="Editar las fotos del álbum">✎ Editar</button>
+        <button type="button" id="alb-anadir" class="boton" hidden title="Añadir una foto o un vídeo desde este dispositivo">＋ Añadir foto o vídeo</button>
+        <input type="file" id="alb-file" accept="image/*,video/*" multiple hidden>
+      </div>
+      <p class="alb-nota" id="alb-nota" role="status" aria-live="polite"></p>
       <div class="pestanas" role="tablist">
         <button role="tab" id="tab-album" aria-selected="true" aria-controls="panel-album">Álbum</button>
         <button role="tab" id="tab-rompe" aria-selected="false" aria-controls="panel-rompe">Rompecabezas</button>
@@ -344,7 +354,7 @@
             <button class="cruz-abajo" data-k="abajo" aria-label="Agacharse">▼</button>
           </div>
           <div class="bloque">
-            <button data-k="correr" data-conmutador aria-label="Correr: se enciende y se apaga" aria-pressed="false">Correr</button>
+            <button data-k="correr" data-conmutador aria-label="Correr: se enciende y se apaga" aria-pressed="false">🏃</button>
             <button data-k="disparo" aria-label="Disparar">✦</button>
             <button class="grande" data-k="salto" aria-label="Saltar">▲</button>
           </div>
